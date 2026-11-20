@@ -44,6 +44,9 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
   const date = addDays(birthdate, day - 1);
   const notes = notesForDate(date, birthdate);
   const dateLabel = format(date, "yyyy年M月d日 EEEE", { locale: zhCN });
+  const daysFromToday = day - today;
+  const relativeDate = daysFromToday === 0 ? "就是今天"
+    : `${daysFromToday < 0 ? "距离今日" : "还有"} ${Math.abs(daysFromToday)} 天`;
   const distance = (lastDay - 1) * DAY_SPACING;
   const firstVisible = Math.max(1, day - BUFFER_DAYS);
   const lastVisible = Math.min(lastDay, day + BUFFER_DAYS);
@@ -101,7 +104,10 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
       <div className={styles.selection}>
         <p className={styles.day} data-milestone={milestone(day)}>{day}</p>
         <p className={styles.date}>{dateLabel}</p>
-        <div className={styles.notes}><CalendarNotes notes={notes} /></div>
+        <div className={styles.notes}>
+          <p className={styles.relativeDate}>{relativeDate}</p>
+          <CalendarNotes notes={notes} />
+        </div>
         <form className={styles.jump} onSubmit={event => {
           event.preventDefault();
           const input = event.currentTarget.elements.namedItem("jumpDay") as HTMLInputElement;
@@ -120,7 +126,7 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
       <div className={styles.ruler}>
         <div className={styles.indicator} aria-hidden="true" />
         <div ref={ruler} className={styles.scroller} role="slider" tabIndex={0}
-          aria-label="按天浏览日记" aria-valuemin={1} aria-valuemax={lastDay} aria-valuenow={day} aria-valuetext={[dateLabel, ...notes.map(note => note.label)].join("，")}
+          aria-label="按天浏览日记" aria-valuemin={1} aria-valuemax={lastDay} aria-valuenow={day} aria-valuetext={[dateLabel, relativeDate, ...notes.map(note => note.label)].join("，")}
           onKeyDown={event => {
             const targets: Record<string, number> = {
               ArrowLeft: day - 1, ArrowRight: day + 1, ArrowDown: day - 1, ArrowUp: day + 1,
