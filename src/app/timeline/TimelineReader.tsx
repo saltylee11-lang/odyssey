@@ -45,7 +45,7 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
   const notes = notesForDate(date, birthdate);
   const dateLabel = format(date, "yyyy年M月d日 EEEE", { locale: zhCN });
   const daysFromToday = day - today;
-  const relativeDate = daysFromToday === 0 ? "就是今天"
+  const relativeDate = daysFromToday === 0 ? "此刻"
     : `${daysFromToday < 0 ? "距离今日" : "还有"} ${Math.abs(daysFromToday)} 天`;
   const distance = (lastDay - 1) * DAY_SPACING;
   const firstVisible = Math.max(1, day - BUFFER_DAYS);
