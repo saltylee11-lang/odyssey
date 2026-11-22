@@ -3,9 +3,10 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { format } from "date-fns";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { zhCN } from "date-fns/locale";
-import { getEntryWithMessages, addAIMessage, updateEntrySummary, deleteEntry } from "@/actions/journal";
+import { getEntryWithMessages, appendChatTurn, updateEntrySummary, updateEntryContent, deleteEntry } from "@/actions/journal";
+import { getProfile } from "@/actions/profile";
 import { chatWithAI } from "@/lib/ai";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
@@ -27,7 +28,11 @@ interface DBEntry {
 interface AIMessage { id: string; sequence: number; role: string; content: string; }
 
 export default function JournalDetail() {
-  const params = useParams();
+  const { id } = useParams<{ id: string }>();
+  return <EntryDetail key={id} id={id} />;
+}
+
+function EntryDetail({ id }: { id: string }) {
   const router = useRouter();
   const { toast } = useToast();
 
@@ -48,7 +53,9 @@ export default function JournalDetail() {
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [savingSummary, setSavingSummary] = useState(false);
-  const writing = chatLoading || resummarizing || deleting || savingSummary;
+  const [bodyDraft, setBodyDraft] = useState<string | null>(null);
+  const [savingBody, setSavingBody] = useState(false);
+  const writing = savingBody || chatLoading || resummarizing || deleting || savingSummary;
   const writeLock = useRef(false);
 
   const [loadFailure, setLoadFailure] = useState(false);
@@ -58,15 +65,19 @@ export default function JournalDetail() {
     setMounted(true);
     setLoading(true);
     setLoadFailure(false);
-    setApiKey(localStorage.getItem("odyssey_api_key") ?? "");
-    getEntryWithMessages(params.id as string).then(data => {
+    try { setApiKey(localStorage.getItem("odyssey_api_key") ?? ""); } catch {}
+    getEntryWithMessages(id).then(async data => {
+      if (data && !data.dayNumber) {
+        const profile = await getProfile();
+        if (profile) data.dayNumber = differenceInCalendarDays(new Date(data.createdAt), parseISO(profile.birthdate)) + 1;
+      }
       if (!active) return;
       setEntry(data);
       setMessages(data?.messages ?? []);
     }).catch(() => { if (active) setLoadFailure(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [params.id, attempt]);
+  }, [id, attempt]);
 
   async function handleContinueChat() {
     if (!chatInput.trim() || !apiKey || !entry || editingSummary || writeLock.current) return;
@@ -78,24 +89,46 @@ export default function JournalDetail() {
       const prompt = `我的日记：${entry.content}\n\n以下是之前的对话：\n\n${contextMessages}\n\n用户的新回应：${chatInput}`;
       const { reply, summary } = await chatWithAI(prompt, apiKey);
 
-      const nextSeq = messages.length + 1;
-      await addAIMessage(entry.id, "user", chatInput, nextSeq);
-      await addAIMessage(entry.id, "assistant", reply, nextSeq + 1);
-      await updateEntrySummary(entry.id, summary);
-
-      setEntry({ ...entry, summary });
+      const nextSeq = (messages.at(-1)?.sequence ?? 0) + 1;
+      await appendChatTurn(entry.id, chatInput, reply, nextSeq);
       setMessages((prev) => [
         ...prev,
         { id: `temp-${Date.now()}`, sequence: nextSeq, role: "user", content: chatInput },
         { id: `temp-${Date.now() + 1}`, sequence: nextSeq + 1, role: "assistant", content: reply },
       ]);
       setChatInput("");
+      if (summary) {
+        try {
+          await updateEntrySummary(entry.id, summary);
+          setEntry({ ...entry, summary });
+        } catch {
+          toast("对话已保存，摘要未能更新。", "error");
+          return;
+        }
+      }
       toast("对话已更新", "success");
     } catch (e) {
       toast(e instanceof Error ? e.message : "连接失败", "error");
     } finally {
       writeLock.current = false;
       setChatLoading(false);
+    }
+  }
+
+  async function saveBody() {
+    if (!entry || !bodyDraft?.trim() || writeLock.current) return;
+    writeLock.current = true;
+    setSavingBody(true);
+    try {
+      await updateEntryContent(entry.id, bodyDraft);
+      setEntry({ ...entry, content: bodyDraft });
+      setBodyDraft(null);
+      toast("正文已保存", "success");
+    } catch {
+      toast("保存失败，修改的文字还在这里。", "error");
+    } finally {
+      writeLock.current = false;
+      setSavingBody(false);
     }
   }
 
@@ -183,9 +216,21 @@ export default function JournalDetail() {
         {format(new Date(entry.createdAt as string | Date), "yyyy年M月d日 HH:mm", { locale: zhCN })}
       </p>
 
-      {/* Content */}
       <GlassCard className="p-4 mb-4">
-        <p className="journal-prose">{entry.content}</p>
+        {bodyDraft === null ? <p className="journal-prose">{entry.content}</p> :
+          <div className="body-edit">
+            <textarea autoFocus aria-label="修改日记正文" value={bodyDraft}
+              readOnly={savingBody} onChange={e => setBodyDraft(e.target.value)} />
+            <div className="entry-tools"><Button disabled={writing || !bodyDraft.trim()} onClick={saveBody}>
+              {savingBody ? "保存中…" : "保存修改"}</Button>
+              <button disabled={writing} onClick={() => setBodyDraft(null)}>取消修改</button></div>
+          </div>}
+        {bodyDraft === null && <div className="entry-tools">
+          <button disabled={writing || editingSummary} onClick={() => setBodyDraft(entry.content)}>修改正文</button>
+          <button disabled={writing || editingSummary} aria-expanded={expanded} aria-controls="entry-chat"
+            onClick={() => setExpanded(!expanded)}>和 AI 聊聊</button>
+          <Link href={entry.dayNumber ? `/journal/new?day=${entry.dayNumber}` : "/journal/new"}>再写一条</Link>
+        </div>}
       </GlassCard>
 
       {/* AI conversation */}
@@ -204,6 +249,26 @@ export default function JournalDetail() {
             </div>
           ))}
         </>
+      )}
+
+      {expanded && !apiKey && <div id="entry-chat" className="dialogue mb-4"><p>连接 DeepSeek 后，可以围绕这条记录继续聊。</p><Link href="/settings#ai" className="guided-link">去设置密钥 →</Link></div>}
+      {expanded && apiKey && (
+        <div id="entry-chat" className="mb-6 space-y-3">
+          <Textarea
+            glass
+            readOnly={writing}
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            placeholder="继续对话..."
+            className="w-full min-h-[80px]"
+          />
+          <div className="flex gap-2">
+            <Button onClick={handleContinueChat} disabled={writing || editingSummary || bodyDraft !== null || !chatInput.trim()} className="flex-1">
+              {chatLoading ? "..." : "发送"}
+            </Button>
+            <Button variant="secondary" onClick={() => setExpanded(false)}>收起</Button>
+          </div>
+        </div>
       )}
 
       {/* Summary */}
@@ -285,36 +350,7 @@ export default function JournalDetail() {
         )}
       </GlassCard>
 
-      {/* Continue chat */}
-      {!expanded && apiKey && (
-        <Button variant="secondary" onClick={() => setExpanded(true)} className="mb-6">
-          继续对话
-        </Button>
-      )}
-
-      {expanded && (
-        <div className="mb-6 space-y-3">
-          <Textarea
-            glass
-            readOnly={writing}
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-            placeholder="继续对话..."
-            className="w-full min-h-[80px]"
-          />
-          <div className="flex gap-2">
-            <Button onClick={handleContinueChat} disabled={writing || editingSummary || !chatInput.trim()} className="flex-1">
-              {chatLoading ? "..." : "发送"}
-            </Button>
-            <Button variant="secondary" onClick={() => setExpanded(false)}>收起</Button>
-          </div>
-        </div>
-      )}
-
       <div className="text-center space-y-4">
-        <Link href="/journal/new" className="text-indigo-500 hover:text-indigo-600 text-sm">
-          记录新的想法 →
-        </Link>
         <div>
           {!deleteConfirm ? (
             <button

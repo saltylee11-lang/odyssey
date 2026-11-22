@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getProfile, saveAvatar, updateProfile } from '@/actions/profile';
 import { getAllEntries, refreshAfterImport } from '@/actions/journal';
@@ -86,7 +87,6 @@ export function Settings({ profile, entryCount, version }: { profile: Profile; e
         <dl className={styles.facts}><div><dt>出生日期</dt><dd>{profile.birthdate}</dd></div><div><dt>登录邮箱</dt><dd>{profile.email}</dd></div></dl>
       </div>
     </section>
-    <section id="ai" className={styles.section} aria-labelledby="ai-title"><h2 id="ai-title">AI 对话</h2><div className={styles.panel}><KeySettings /></div></section>
     <section className={styles.section} aria-labelledby="data-title"><h2 id="data-title">日记数据</h2><div className={styles.panel}>
       <div className={styles.dataTitle}><h3>日记备份</h3>{entryCount !== null && <span>{entryCount.toLocaleString('zh-CN')} 篇日记</span>}</div>
       <p>导出正文、摘要和标签。可导入 Odyssey 备份或 iBetter「存在」文件。</p>
@@ -95,8 +95,9 @@ export function Settings({ profile, entryCount, version }: { profile: Profile; e
       <input ref={backupFile} hidden type="file" aria-label="选择日记备份" accept=".json,application/json" onChange={importFile} />
       <p role="status">{dataNote}</p>
     </div></section>
+    <section id="ai" className={styles.section} aria-labelledby="ai-title"><h2 id="ai-title">AI 对话</h2><div className={styles.panel}><KeySettings /></div></section>
     <Recommend />
-    <footer className={styles.footer}><span>奥德赛 · v{version}</span><button disabled={!!busy} onClick={() => run('logout', async () => {
+    <footer className={styles.footer}><Link href="/settings/versions" aria-label={`查看版本更新记录，当前 v${version}`}>奥德赛 · v{version}</Link><button disabled={!!busy} onClick={() => run('logout', async () => {
       const { error } = await db.auth.signOut({ scope: 'local' });
       if (error) throw Error('退出失败，请重试。');
       localStorage.removeItem('odyssey_api_key'); window.location.replace('/');

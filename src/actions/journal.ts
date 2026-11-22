@@ -77,7 +77,7 @@ export async function createEntryWithAI(
   return { id, messagesSaved: !messageError };
 }
 
-export async function addAIMessage(entryId: string, role: string, content: string, sequence: number) {
+export async function appendChatTurn(entryId: string, question: string, answer: string, sequence: number) {
   const userId = await getUserId();
   const supabase = await getSupabaseServer();
 
@@ -93,10 +93,26 @@ export async function addAIMessage(entryId: string, role: string, content: strin
 
   const { error } = await supabase
     .from("ai_messages")
-    .insert({ entry_id: entryId, role, content, sequence });
+    .insert([
+      { entry_id: entryId, role: "user", content: question, sequence },
+      { entry_id: entryId, role: "assistant", content: answer, sequence: sequence + 1 },
+    ]);
 
   if (error) throw new Error(error.message);
   revalidatePath(`/journal/${entryId}`);
+}
+
+export async function updateEntryContent(entryId: string, content: string) {
+  if (typeof content !== "string" || !content.trim()) throw new Error("请写下正文再保存。");
+  const userId = await getUserId();
+  const db = await getSupabaseServer();
+  const { error } = await db.from("journal_entries").update({ content })
+    .eq("id", entryId).eq("user_id", userId).select("id").single();
+  if (error) throw new Error("正文未能保存，请再试一次。");
+  revalidatePath(`/journal/${entryId}`);
+  revalidatePath("/dashboard");
+  revalidatePath("/timeline");
+  revalidatePath("/search");
 }
 
 export async function updateEntrySummary(entryId: string, summary: string) {

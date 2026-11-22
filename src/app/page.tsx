@@ -135,7 +135,7 @@ export default function Home() {
   return (
     <main className="night-sea">
       <Image src="/moonlit-sea.webp" alt="海天交界处，一叶小舟停在月光的倒影旁。" fill sizes="100vw" preload unoptimized className="sea-image" />
-      <header className="sea-masthead"><span>奥德赛</span><span className="masthead-separator" /><span>个人反思日记</span></header>
+      <header className="sea-masthead"><span>奥德赛</span><span className="masthead-separator" /><span>飘风不终朝，骤雨不终日。</span></header>
       <section className="sea-entry">
         <div><h1 lang="en">Odyssey</h1><p>在这里，和自己待一会儿。</p></div>
         <button className="open-journal" onClick={() => dialog.current?.showModal()}>打开日记本 <ArrowUpRight /></button>

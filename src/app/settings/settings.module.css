@@ -37,3 +37,9 @@
  .section { grid-template-columns: minmax(0, 1fr); gap: 13px; padding: 22px 0; }
  .identity :global(.profile-avatar) { width: 64px; height: 64px; }
 }
+
+.footer a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-decoration-color: #b4c3bc; text-underline-offset: 4px; }
+.releases { list-style: none; }
+.release { padding: 20px 0; border-bottom: 1px solid var(--line); }
+.release h2 { font: 600 22px/1.5 var(--display); }
+.release p { color: var(--muted); line-height: 1.85; margin-top: 5px; }

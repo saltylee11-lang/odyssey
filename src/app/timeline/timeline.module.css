@@ -25,7 +25,7 @@
 .card { display: block; width: fit-content; min-width: 0; max-width: 100%; padding: clamp(17px, 3vw, 28px); border: 1px solid #d7dbd2; border-radius: 9px; background: #fffef9; }
 .card:hover { border-color: #9eafaa; }
 .body, .summary { white-space: pre-wrap; overflow-wrap: anywhere; }
-.body { font-size: clamp(17px, 2vw, 20px); line-height: 1.85; color: #263f43; }
+.body { font-size: clamp(17px, 2vw, 20px); line-height: 2; color: #263f43; }
 .summary { margin-bottom: 10px; font: 600 17px/1.7 var(--display); }
 .card time { display: block; font-size: 13px; color: var(--muted); margin-top: 12px; font-variant-numeric: tabular-nums; }
 .empty { width: 100%; text-align: center; color: var(--muted); padding: 26px 0; font-size: 15px; }
