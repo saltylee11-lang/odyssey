@@ -11,6 +11,8 @@ import { chatWithAI } from "@/lib/ai";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { JournalText } from "@/components/JournalText";
+import { GrowingTextarea } from "@/components/ui/GrowingTextarea";
 import { Textarea } from "@/components/ui/Textarea";
 import { Skeleton, TextSkeleton } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
@@ -38,7 +40,6 @@ function EntryDetail({ id }: { id: string }) {
 
   const [entry, setEntry] = useState<DBEntry | null>(null);
   const [messages, setMessages] = useState<AIMessage[]>([]);
-  const [mounted, setMounted] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Continue chat
@@ -62,16 +63,13 @@ function EntryDetail({ id }: { id: string }) {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    setMounted(true);
-    setLoading(true);
-    setLoadFailure(false);
-    try { setApiKey(localStorage.getItem("odyssey_api_key") ?? ""); } catch {}
     getEntryWithMessages(id).then(async data => {
       if (data && !data.dayNumber) {
         const profile = await getProfile();
         if (profile) data.dayNumber = differenceInCalendarDays(new Date(data.createdAt), parseISO(profile.birthdate)) + 1;
       }
       if (!active) return;
+      try { setApiKey(localStorage.getItem("odyssey_api_key") ?? ""); } catch {}
       setEntry(data);
       setMessages(data?.messages ?? []);
     }).catch(() => { if (active) setLoadFailure(true); })
@@ -191,7 +189,7 @@ function EntryDetail({ id }: { id: string }) {
     }
   }
 
-  if (!mounted || loading) {
+  if (loading) {
     return (
       <main className="flex-1 flex flex-col p-6 pb-24 max-w-lg mx-auto w-full">
         <PageHeaderSkeleton />
@@ -204,7 +202,7 @@ function EntryDetail({ id }: { id: string }) {
 
   if (loadFailure || !entry) return <main className="today-page">
     <h1 className="journal-title">{loadFailure ? "日记暂时无法读取" : "未找到这篇日记"}</h1>
-    {loadFailure && <Button variant="secondary" onClick={() => setAttempt(n => n + 1)}>重试</Button>}
+    {loadFailure && <Button variant="secondary" onClick={() => { setLoading(true); setLoadFailure(false); setAttempt(n => n + 1); }}>重试</Button>}
     <Link href="/timeline" className="guided-link m-3">返回时间轴 →</Link>
   </main>;
 
@@ -217,9 +215,9 @@ function EntryDetail({ id }: { id: string }) {
       </p>
 
       <GlassCard className="p-4 mb-4">
-        {bodyDraft === null ? <p className="journal-prose">{entry.content}</p> :
+        {bodyDraft === null ? <JournalText>{entry.content}</JournalText> :
           <div className="body-edit">
-            <textarea autoFocus aria-label="修改日记正文" value={bodyDraft}
+            <GrowingTextarea autoFocus aria-label="修改日记正文" value={bodyDraft}
               readOnly={savingBody} onChange={e => setBodyDraft(e.target.value)} />
             <div className="entry-tools"><Button disabled={writing || !bodyDraft.trim()} onClick={saveBody}>
               {savingBody ? "保存中…" : "保存修改"}</Button>
@@ -245,7 +243,7 @@ function EntryDetail({ id }: { id: string }) {
               <p className={`text-xs mb-2 ${msg.role === "assistant" ? "text-indigo-400" : "text-slate-500"}`}>
                 {msg.role === "assistant" ? "深处的回声" : "你"}
               </p>
-              <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+              <JournalText className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</JournalText>
             </div>
           ))}
         </>
@@ -254,7 +252,7 @@ function EntryDetail({ id }: { id: string }) {
       {expanded && !apiKey && <div id="entry-chat" className="dialogue mb-4"><p>连接 DeepSeek 后，可以围绕这条记录继续聊。</p><Link href="/settings#ai" className="guided-link">去设置密钥 →</Link></div>}
       {expanded && apiKey && (
         <div id="entry-chat" className="mb-6 space-y-3">
-          <Textarea
+          <Textarea grow
             glass
             readOnly={writing}
             value={chatInput}

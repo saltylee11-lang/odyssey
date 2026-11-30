@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Suspense, use, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Suspense, use, useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { searchEntries } from '@/actions/journal';
+import { PackedCloud } from './PackedCloud';
 import { SeaCalendar } from './SeaCalendar';
 import type { CloudWord } from './words';
 import styles from './atlas.module.css';
@@ -45,31 +46,8 @@ function WordCloud({ cloud, select }: { cloud: Promise<Cloud>; select: (word: st
   if (!result) return <p className={styles.note}>暂时无法读取日记。<button className={styles.textButton} onClick={() => router.refresh()}>重新读取</button></p>;
   if (!result.count) return <p className={styles.note}>写下第一篇日记，云图就有了起点。<Link className={styles.textButton} href="/journal/new">去写日记</Link></p>;
   if (!result.words.length) return <p className={styles.note}>已读过 {result.count} 篇日记。一个词出现两次，就有机会在这里浮现。</p>;
-  const words = result.words;
-  const max = Math.log(words[0].count), min = Math.log(words.at(-1)!.count);
-  const rowCount = words.length < 4 ? 1 : words.length < 18 ? 3 : 5;
-  const middle = Math.floor(rowCount / 2);
-  const rows = Array.from({ length: rowCount }, (_, index) => ({
-    capacity: 1 - Math.abs(index - middle) * 0.19,
-    width: 0,
-    words: [] as Array<CloudWord & { weight: number }>,
-  }));
-  for (const word of words) {
-    const weight = min === max ? 0.55 : (Math.log(word.count) - min) / (max - min);
-    const row = rows.reduce((best, next) => {
-      const used = next.width / next.capacity, previous = best.width / best.capacity;
-      return used < previous || (used === previous && next.capacity > best.capacity) ? next : best;
-    });
-    const item = { ...word, weight };
-    if (row.words.length % 2) row.words.unshift(item);
-    else row.words.push(item);
-    row.width += word.text.length * (1 + weight * 1.5) + 1;
-  }
   return <><p className={styles.cloudCaption}>来自 {result.count.toLocaleString('zh-CN')} 篇日记 · 点一个词，翻回原文</p>
-    <div className={styles.cloud} aria-label="日记高频词">{rows.map((row, index) => <div key={index} className={styles.cloudRow}>{row.words.map(({ text, count, weight }) =>
-      <button type="button" key={text} aria-label={`${text}，出现 ${count} 次，搜索日记`} title={`${text} · ${count} 次`}
-        style={{ '--weight': weight } as CSSProperties} onClick={() => select(text)}>{text}</button>
-    )}</div>)}</div></>;
+    <PackedCloud words={result.words} select={select} /></>;
 }
 
 export function Atlas({ birthday, cloud }: { birthday: Promise<string | null>; cloud: Promise<Cloud> }) {

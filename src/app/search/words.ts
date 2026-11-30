@@ -18,5 +18,5 @@ export function frequentWords(entries: ReadonlyArray<{ content: string }>): Clou
   return Array.from(counts, ([text, count]) => ({ text, count }))
     .filter(word => word.count >= 2)
     .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, 'zh-CN'))
-    .slice(0, 32);
+    .slice(0, 48);
 }

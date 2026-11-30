@@ -1,12 +1,15 @@
 import { cn } from "@/lib/utils/cn";
+import { GrowingTextarea } from "./GrowingTextarea";
 
 interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   glass?: boolean;
+  grow?: boolean;
 }
 
-export function Textarea({ className, glass, ...props }: TextareaProps) {
+export function Textarea({ className, glass, grow, ...props }: TextareaProps) {
+  const Field = grow ? GrowingTextarea : "textarea";
   return (
-    <textarea
+    <Field
       className={cn(
         glass
           ? "backdrop-blur-sm bg-white/40 border border-white/50 rounded-xl p-4 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none"

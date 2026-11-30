@@ -196,12 +196,13 @@ a, button { transition-property: color, background-color, border-color, opacity;
 main.max-w-lg { max-width: 740px; padding-top: 36px; }
 .journal-title { margin-bottom: 6px; }
 .writing-paper { border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: 2px; padding: clamp(20px,4vw,42px); background: #fffef9; }
-.writing-paper textarea { width: 100%; min-height: clamp(250px,32svh,420px); font: 18px/1.55 -apple-system, BlinkMacSystemFont, var(--font-sans); caret-color: var(--ink); padding: 8px 2px; resize: vertical; }
+.writing-paper textarea { width: 100%; min-height: clamp(250px,32svh,420px); font: 18px/1.68 -apple-system, BlinkMacSystemFont, var(--font-sans); caret-color: var(--ink); padding: 8px 2px; }
 .writing-paper textarea::placeholder { color: #657174; font-size: 16px; }
 .paper-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
 .writing-paper .paper-meta { margin-bottom: 14px; }
-.paper-tools { border-top: 1px solid #dce1da; display: flex; justify-content: flex-end; }
-.paper-tools button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; font-size: 13px; color: var(--muted); }
+.growing-textarea { display: block; field-sizing: content; resize: none; overflow-y: hidden; flex-shrink: 0; }
+.paper-tools { border-top: 1px solid #dce1da; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.paper-tools button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; font-size: 13px; color: var(--muted); }
 .paper-tools button:hover { color: var(--ink); }
 .paper-tools button:disabled { opacity: .5; }
 #ai { scroll-margin-top: 20px; }
@@ -266,6 +267,8 @@ main.max-w-lg { max-width: 740px; padding-top: 36px; }
 .owner-link:hover { color: var(--ink); }
 .today-heading { align-items: center; }
 .today-heading h1 { flex: none; }
+.journal-paragraphs > p:empty { min-height: 1lh; }
+.journal-paragraphs > p + p:not(:empty) { margin-block-start: .34em; }
 .journal-prose { font: clamp(17px, 2vw, 20px)/2 var(--display); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialogue { border: 1px solid var(--line); border-radius: 6px; padding: 16px; overflow-wrap: anywhere; background: #fffef9; }
 .dialogue[data-role=assistant] { background: #eaf0e9; border-inline-start: 3px solid #608380; }
@@ -280,8 +283,8 @@ main.max-w-lg { max-width: 740px; padding-top: 36px; }
 .calendar-notes [data-kind=work] { color: #81452f; background: #f4e7df; }
 .today-text .calendar-notes { justify-content: flex-start; margin: -10px 0 18px; }
 
-.draft-status { min-height: 1.6em; margin: 5px 0; color: var(--muted); font-size: 12px; }
-.body-edit textarea { width: 100%; min-height: 13rem; font: 18px/1.55 -apple-system, BlinkMacSystemFont, var(--font-sans); caret-color: var(--ink); }
+.draft-status { line-height: 1.5; color: var(--muted); font-size: 12px; }
+.body-edit textarea { width: 100%; min-height: 13rem; font: 18px/1.68 -apple-system, BlinkMacSystemFont, var(--font-sans); caret-color: var(--ink); }
 .entry-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: 14px; border-top: 1px solid var(--line); }
 .entry-tools > * { display: inline-flex; min-height: 44px; align-items: center; font-size: 14px; }
 .entry-tools > :is(button, a):hover { text-decoration: underline; text-underline-offset: 4px; }

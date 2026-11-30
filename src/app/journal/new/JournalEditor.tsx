@@ -9,6 +9,8 @@ import { createEntry, createEntryWithAI } from "@/actions/journal";
 import { chatWithAI } from "@/lib/ai";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { JournalText } from "@/components/JournalText";
+import { GrowingTextarea } from "@/components/ui/GrowingTextarea";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
 import { useJournalDraft } from "./useJournalDraft";
@@ -94,26 +96,29 @@ export function JournalEditor({ owner, birthdate, day: target, guided }: {
     field.setSelectionRange(caret, caret);
   }
 
+  const draftNotice = <span className="draft-status" role="status">{status === "stored" ? "本机已暂存"
+    : status === "unavailable" ? "本机暂存失败" : status === "conflict" ? "此标签页已单独暂存" : ""}</span>;
+
   return <main className="flex-1 flex flex-col p-6 pb-24 max-w-lg mx-auto w-full">
     <PageHeader title={guided ? "深入对话" : "航海日志"} />
     {day && (target || day !== differenceInCalendarDays(new Date(), parseISO(birthdate)) + 1) &&
       <p className="text-xs text-slate-400 text-center -mt-2 mb-3">记录在第 {day} 天</p>}
     {!guided && <div className="writing-paper">
       <div className="paper-meta"><span>思考、等待、斋戒</span><span>{Array.from(content.trim()).length} 字</span></div>
-      <textarea ref={paper} aria-label="日记正文" value={content} readOnly={!ready}
+      <GrowingTextarea inputRef={paper} aria-label="日记正文" value={content} readOnly={!ready}
         onChange={e => update({ content: e.target.value })} placeholder={prompt} />
-      <div className="paper-tools"><button type="button" disabled={!ready} onClick={stamp}>
+      <div className="paper-tools">{draftNotice}<button type="button" disabled={!ready} onClick={stamp}>
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 5.5v5l3 1.5" /></svg>时间戳
       </button></div>
     </div>}
     {messages.map((m,i) => <div className="dialogue mt-3" data-role={m.role} key={i}>
       <p className="text-xs text-slate-400 mb-1">{m.role === "assistant" ? "深处的回声" : "你"}</p>
-      <p className="journal-prose">{m.content}</p>
+      <JournalText>{m.content}</JournalText>
     </div>)}
-    {conversation && <Textarea glass className="mt-3 min-h-20" aria-label="对话回应" readOnly={!ready}
+    {conversation && <Textarea grow glass className="mt-3 min-h-20" aria-label="对话回应" readOnly={!ready}
       value={reply} onChange={e=>update({ reply:e.target.value })} placeholder="继续写下你的回应…" />}
-    <p className="draft-status" role="status">{status === "stored" ? "草稿已暂存至本机" : status === "unavailable" ? "浏览器暂时无法暂存草稿" : status === "conflict" ? "另一窗口也在编辑，本标签页的草稿已单独暂存。" : ""}</p>
-    <div className="flex gap-3">
+    {guided && draftNotice}
+    <div className="flex gap-3 mt-3">
       <Button onClick={save} disabled={!ready || !text.trim()} className="flex-1">{busy === "save" ? "保存中…" : guided ? "保存对话" : "保存记录"}</Button>
       {apiKey && <Button variant="secondary" onClick={chat} disabled={!ready || (messages.length ? !reply.trim() : !guided && !content.trim())}>
         {busy === "chat" ? "思考中…" : messages.length ? "发送" : "深入聊聊"}

@@ -7,6 +7,7 @@ import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
 import { zhCN } from "date-fns/locale";
 import { useLocalDay } from "@/hooks/useLocalDay";
 import { useTimelineRecords, type TimelineScope } from "./useTimelineRecords";
+import { JournalText } from "@/components/JournalText";
 import { CalendarNotes } from "@/components/CalendarNotes";
 import { notesForDate } from "@/lib/calendar/annotations";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -166,7 +167,7 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
           : selectedEntries.length ? selectedEntries.map(entry => (
           <Link href={`/journal/${entry.id}`} key={entry.id} className={styles.card}>
             {entry.summary && entry.content && entry.summary !== entry.content && <p className={styles.summary}>{entry.summary}</p>}
-            <p className={styles.body}>{entry.content || entry.summary}</p>
+            <JournalText className={styles.body}>{entry.content || entry.summary}</JournalText>
             <time dateTime={entry.created_at}>{format(new Date(entry.created_at), day === today ? "HH:mm" : "M月d日 HH:mm")}</time>
           </Link>
         )) : (
