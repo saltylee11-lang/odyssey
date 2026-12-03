@@ -15,6 +15,7 @@ const pageSize = 500;
 const blockSize = 128;
 
 async function readRange(scope: Pick<TimelineScope, "owner" | "birthday" | "offset">, first: number, last: number, markers: boolean) {
+  if (last < first) return { days: new Set<number>(), entries: [] as Entry[] };
   if (scope.owner === trialOwner) {
     const rows = trialEntries(scope.birthday).filter(e => e.dayNumber >= first && e.dayNumber <= last);
     return { days: new Set(rows.map(e=>e.dayNumber)), entries: markers ? [] : rows.map(e=>({...e,created_at:e.createdAt})).sort(orderEntries) };

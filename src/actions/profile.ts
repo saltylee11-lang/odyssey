@@ -26,10 +26,13 @@ const readProfile = cache(async () => {
     .single();
 
   if (error) throw new Error("资料暂时无法读取，请重试。");
+  const transferred = user.user_metadata?.odyssey_trial_first_date;
+  const first = String(data.earliest_birthdate ?? data.birthdate);
+  const earliest = typeof transferred === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(transferred) && transferred < first ? transferred : first;
   return { id: String(data.id), name: String(data.name), birthdate: String(data.birthdate), email: user.email ?? "",
     birthdayCalendar: ((data.birthday_calendar ?? user.user_metadata?.birthday_calendar) === "lunar" ? "lunar" : "solar") as BirthdayCalendar,
     atlasDisplay: dateDisplay(user.user_metadata?.atlas_display),
-    firstDay: 1 - journalDayOffset(String(data.birthdate), String(data.earliest_birthdate ?? data.birthdate)),
+    firstDay: 1 - journalDayOffset(String(data.birthdate), earliest),
     journalOrigin: String(data.journal_origin ?? data.birthdate),
     birthdateYear: typeof data.birthdate_change_year === "number" ? data.birthdate_change_year : null,
     birthdateUsed: Number(data.birthdate_change_count ?? 0),

@@ -180,7 +180,7 @@ export function Settings({ profile, entryCount, version, trial = false, hasBirth
     <section className={styles.section} aria-labelledby="data-title"><h2 id="data-title">日记数据</h2><div className={styles.panel}>
       <div className={styles.dataTitle}><h3>日记备份</h3>{entryCount !== null && <span>{entryCount.toLocaleString('zh-CN')} 篇日记</span>}</div>
       <p className="whitespace-pre-line">{backupDate(lastExport, profile.atlasDisplay)}</p>
-      {trial && <p>清除浏览器数据会移除本地日记。导出的备份可在这里恢复，也可在登录后导入。</p>}
+      {trial && <p>记录保存在这个浏览器。注册后，已有日记会自动同步到新账号。</p>}
       <p>支持导出正文、摘要和标签，导入 Odyssey 备份或其他支持文件。</p>
       <div className={styles.inline}><button className={styles.secondary} disabled={!!busy} onClick={() => run('export', exportFile)}>{busy === 'export' ? '导出中…' : '导出备份'}</button>
       <button className={styles.secondary} disabled={!!busy} onClick={() => backupFile.current?.click()}>{busy === 'import' ? '核对中…' : '导入文件'}</button></div>
@@ -199,23 +199,23 @@ export function Settings({ profile, entryCount, version, trial = false, hasBirth
       <p role="status">{dataNote}</p>
     </div></section>
     <AtlasDateSettings display={profile.atlasDisplay} onLocalSave={trial ? mode=>saveTrialSetting('atlas-display',mode) : undefined} />
-    <section id="ai" className={styles.section} aria-labelledby="ai-title"><h2 id="ai-title">接入智能</h2><div className={styles.panel}><KeySettings trial={trial} /></div></section>
+    <section id="ai" className={styles.section} aria-labelledby="ai-title"><h2 id="ai-title">接入智能</h2><div className={styles.panel}><KeySettings trial={trial} owner={profile.id} /></div></section>
     <Recommend />
-    <footer className={styles.footer}><Link href={trial ? "/trial/settings/versions" : "/settings/versions"} aria-label={`查看版本更新记录，当前 v${version}`}>奥德赛 · v{version}</Link>{trial ? <Link href="/" prefetch={false}>返回登录</Link> : <button disabled={!!busy} onClick={() => run('logout', async () => {
+    <footer className={styles.footer}><Link href={trial ? "/trial/settings/versions" : "/settings/versions"} aria-label={`查看版本更新记录，当前 v${version}`}>奥德赛 · v{version}</Link>{trial ? <Link href="/?trial=register" prefetch={false}>注册并同步日记</Link> : <button disabled={!!busy} onClick={() => run('logout', async () => {
       const { error } = await createClient().auth.signOut({ scope: 'local' });
       if (error) throw Error('退出失败，请重试。');
-      localStorage.removeItem('odyssey_api_key'); window.location.replace('/');
+      localStorage.removeItem(journalKeyName(false,profile.id)); localStorage.removeItem('odyssey_api_key'); window.location.replace('/');
     })}>{busy === 'logout' ? '正在退出…' : '退出登录'}</button>}</footer>
   </main>;
 }
 
-function KeySettings({trial}: {trial:boolean}) {
-  const keyName = journalKeyName(trial);
+function KeySettings({trial,owner}: {trial:boolean;owner:string}) {
+  const keyName = journalKeyName(trial,owner);
   const { toast } = useToast();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const trigger = useRef<HTMLButtonElement>(null);
-  const stored = useSyncExternalStore(subscribeKey, () => !!readJournalKey(trial), () => null);
+  const stored = useSyncExternalStore(subscribeKey, () => !!readJournalKey(trial,owner), () => null);
   function close() {
     setDraft('');
     setEditing(false);
@@ -224,6 +224,7 @@ function KeySettings({trial}: {trial:boolean}) {
   function save(key: string) {
     try {
       if (key) localStorage.setItem(keyName, key); else localStorage.removeItem(keyName);
+      if (!trial) localStorage.removeItem('odyssey_api_key');
       window.dispatchEvent(new Event('odyssey-key')); close(); toast(key ? '密钥已保存' : '密钥已移除', 'success');
     } catch { toast('浏览器无法保存密钥。', 'error'); }
   }

@@ -12,7 +12,9 @@ import { JournalText } from "@/components/JournalText";
 import { JournalField, type JournalFieldHandle } from "@/components/ui/JournalField";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
-import { useJournalDraft } from "./useJournalDraft";
+import { createClient } from "@/lib/auth/client";
+import type { ReactNode } from "react";
+import { useJournalDraft, type ImportedDraft } from "./useJournalDraft";
 
 import { momentTags } from "@/lib/moments";
 import { MomentButtons } from "@/components/MomentButtons";
@@ -22,19 +24,19 @@ import { trialOwner, newTrialEntry } from "@/lib/trial-journal";
 
 const prompt = "芒格说我们每个人应该启用内部积分牌，它的分数只能由你自己填写，你的分数是你的好奇心、你的求知欲、你内心的平静、你拥有的深度关系、你帮助过的人、以及你是否忠于自己的原则，你活着是为了取悦你自己，为了成为一个你自己尊敬的人。";
 
-export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day: target, guided }: {
-  owner: string; birthdate: string; journalOrigin?: string; day: number | null; guided: boolean;
+export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day: target, guided, seed, draftLinks }: {
+  owner: string; birthdate: string; journalOrigin?: string; day: number | null; guided: boolean; seed?: ImportedDraft; draftLinks?: ReactNode;
 }) {
   const router = useRouter();
   const { toast } = useToast();
-  const { draft, day, status, update, clearSaved } = useJournalDraft(owner, birthdate, journalOrigin, target, guided);
+  const { draft, day, status, update, clearSaved } = useJournalDraft(owner, birthdate, journalOrigin, target, guided, seed);
   const paper = useRef<JournalFieldHandle>(null);
   const lock = useRef(false);
   const [busy, setBusy] = useState<"" | "chat" | "save">("");
   const [error, setError] = useState("");
   const trial = owner === trialOwner;
   const base = trial ? "/trial" : "";
-  const apiKey = useSyncExternalStore(subscribeKey, () => readJournalKey(trial), () => "");
+  const apiKey = useSyncExternalStore(subscribeKey, () => readJournalKey(trial, owner), () => "");
   const { content, messages, reply, summary } = draft;
   const conversation = guided || messages.length > 0;
   const text = [content, ...messages.filter(m => m.role === "user").map(m => m.content), reply].filter(Boolean).join("\n\n");
@@ -78,7 +80,13 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
         ? await createEntryWithAI(text, tags, birthdate, "", summary, undefined, day, transcript)
         : await createEntry(text, tags, birthdate, day);
       if ("messagesSaved" in entry && !entry.messagesSaved) toast("正文已保存，对话附件保存失败，已保留本机草稿。", "error");
-      else { clearSaved(); toast("记录已保存", "success"); }
+      else {
+        clearSaved();
+        if (seed) {
+          const {error} = await createClient().from('trial_drafts').delete().eq('id',seed.id).eq('user_id',owner);
+          toast(error ? "日记已保存，注册时的草稿副本仍保留。" : "记录已保存", error ? "info" : "success");
+        } else toast("记录已保存", "success");
+      }
       router.replace(`${base}/journal/${entry.id}`);
     } catch { setError("保存失败，文字还在这里，可以再试一次。"); lock.current = false; setBusy(""); }
   }
@@ -92,6 +100,7 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
 
   return <main className="flex-1 flex flex-col p-6 pb-24 max-w-lg mx-auto w-full">
     <PageHeader title={guided ? "深入对话" : "航海日志"} />
+    {draftLinks}
     {day !== null && (target !== null || day !== differenceInCalendarDays(new Date(), parseISO(birthdate)) + 1) &&
       <p className="text-xs text-slate-400 text-center -mt-2 mb-3">记录在第 {day} 天</p>}
     {!guided && <div className="writing-paper" data-moment={draft.moment}>

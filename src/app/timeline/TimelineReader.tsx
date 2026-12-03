@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
@@ -10,6 +10,8 @@ import { useLocalDay } from "@/hooks/useLocalDay";
 import { useTimelineRecords, type TimelineScope } from "./useTimelineRecords";
 import { JournalText } from "@/components/JournalText";
 import { CalendarNotes } from "@/components/CalendarNotes";
+import { useCelebrations } from "@/hooks/useCelebrations";
+import { celebrationNotes, daysBetween, type Celebration } from "@/lib/celebrations";
 import { notesForDate } from "@/lib/calendar/annotations";
 import { Skeleton } from "@/components/ui/Skeleton";
 import styles from "./timeline.module.css";
@@ -21,17 +23,23 @@ import { trialOwner } from "@/lib/trial-journal";
 const DAY_SPACING = 12;
 const BUFFER_DAYS = 64;
 
+const noCelebrations: Celebration[] = [];
+
 export function TimelineReader({ scope }: { scope: TimelineScope }) {
   const localDay = useLocalDay();
   const params = useSearchParams();
+  const { events = noCelebrations, error, retry } = useCelebrations(scope.owner);
   if (!localDay) return <Skeleton className="w-full h-20 mt-8" />;
   const birthdate = parseISO(scope.birthday);
   const today = differenceInCalendarDays(parseISO(localDay), birthdate) + 1;
-  const lastDay = Math.max(30_000, today + 10_000);
-  const firstDay = scope.firstDay ?? 1;
+  // An anniversary can start before the notebook, or lie beyond its usual ruler.
+  const firstDay = events.reduce((min, e) => Math.min(min, daysBetween(scope.birthday, e.start_date) + 1), scope.firstDay ?? 1);
+  const lastDay = events.reduce((max, e) => Math.max(max, daysBetween(scope.birthday, e.start_date) + 1), Math.max(30_000, today + 10_000));
   const target = params.get("day") ? Number(params.get("day")) : NaN;
   const initialDay = Number.isInteger(target) && target >= firstDay && target <= lastDay ? target : today;
-  return <Timeline key={scope.owner + ':' + initialDay} scope={scope} birthdate={birthdate} today={today} lastDay={lastDay} initialDay={initialDay} />;
+  return <><Timeline key={scope.owner + ':' + initialDay} scope={scope} birthdate={birthdate} events={events}
+    today={today} firstDay={firstDay} lastDay={lastDay} initialDay={initialDay} />
+    {error && <p className={styles.empty}>庆祝日标记未能读取。<button onClick={retry}>重试</button></p>}</>;
 }
 
 function dayAtOffset(offset: number, firstDay: number, lastDay: number) {
@@ -39,21 +47,34 @@ function dayAtOffset(offset: number, firstDay: number, lastDay: number) {
 }
 
 function milestone(day: number) {
+  if (day <= 0) return;
   if (day % 1000 === 0) return "thousand";
   if (day % 100 === 0) return "hundred";
 }
 
-function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
-  scope: TimelineScope; birthdate: Date; today: number; lastDay: number; initialDay: number;
+function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialDay }: {
+  scope: TimelineScope; birthdate: Date; events: Celebration[]; today: number; firstDay: number; lastDay: number; initialDay: number;
 }) {
-  const firstDay = scope.firstDay ?? 1;
   const [day, setDay] = useState(initialDay);
   const ruler = useRef<HTMLDivElement>(null);
+  const position = useRef(initialDay);
   const date = addDays(birthdate, day - 1);
   const trial = scope.owner === trialOwner;
   const base = trial ? "/trial" : "";
   const birth = trial && !scope.hasBirthday ? undefined : birthdate;
-  const notes = notesForDate(date, birth, scope.birthdayCalendar);
+  const block = Math.floor(day / BUFFER_DAYS) * BUFFER_DAYS;
+  const personal = useMemo(() => {
+    const origin = parseISO(scope.birthday);
+    const start = format(addDays(origin, block - BUFFER_DAYS - 1), 'yyyy-MM-dd');
+    const end = format(addDays(origin, block + BUFFER_DAYS * 2 - 1), 'yyyy-MM-dd');
+    return celebrationNotes(events, start, end);
+  }, [events, scope.birthday, block]);
+  function notesAt(date: Date) {
+    const publicNotes = notesForDate(date, birth, scope.birthdayCalendar);
+    const ownNotes = personal.size && personal.get(format(date, 'yyyy-MM-dd'));
+    return ownNotes ? [...ownNotes, ...publicNotes] : publicNotes;
+  }
+  const notes = notesAt(date);
   const dateLabel = displayDay(date, scope.display, undefined, format(date, "EEEE", { locale: zhCN }));
   const daysFromToday = day - today;
   const relativeDate = daysFromToday === 0 ? "此刻"
@@ -67,12 +88,14 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
   function jump(target: number) {
     if (!Number.isInteger(target) || target < firstDay || target > lastDay) return;
     ruler.current?.scrollTo({ left: (target - firstDay) * DAY_SPACING, behavior: "instant" });
+    position.current = target;
     setDay(target);
   }
 
   useLayoutEffect(() => {
     const scroller = ruler.current!;
-    scroller.scrollLeft = (initialDay - firstDay) * DAY_SPACING;
+    const anchor = Math.min(lastDay, Math.max(firstDay, position.current));
+    scroller.scrollLeft = (anchor - firstDay) * DAY_SPACING;
     let timer: ReturnType<typeof setTimeout>;
     let touching = false;
     const nativeScrollEnd = Reflect.has(scroller, "onscrollend");
@@ -82,10 +105,12 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
       const nearest = dayAtOffset(scroller.scrollLeft, firstDay, lastDay);
       const left = (nearest - firstDay) * DAY_SPACING;
       if (Math.abs(scroller.scrollLeft - left) > 0.01) scroller.scrollLeft = left;
+      position.current = nearest;
       setDay(nearest);
     }
     function onScroll() {
-      setDay(dayAtOffset(scroller.scrollLeft, firstDay, lastDay));
+      position.current = dayAtOffset(scroller.scrollLeft, firstDay, lastDay);
+      setDay(position.current);
       if (!nativeScrollEnd) {
         clearTimeout(timer);
         timer = setTimeout(snap, 150);
@@ -108,12 +133,13 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
       scroller.removeEventListener("touchend", endTouch);
       scroller.removeEventListener("touchcancel", endTouch);
     };
-  }, [initialDay, firstDay, lastDay]);
+  }, [firstDay, lastDay]);
 
   return (
     <>
       <div className={styles.selection}>
-        <p className={styles.day} data-milestone={milestone(day)}>{day}</p>
+        <p className={styles.day} data-milestone={milestone(day)}>{day < 1
+          ? <><small>{trial && !scope.hasBirthday ? "日记起点前" : "出生前"}</small> {1 - day} <small>天</small></> : day}</p>
         <p className={styles.date}>{dateLabel}</p>
         <div className={styles.notes}>
           <p className={styles.relativeDate}>{relativeDate}</p>
@@ -156,7 +182,7 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
             <div className={styles.scale} style={{ width: distance }}>
               {Array.from({ length: lastVisible - firstVisible + 1 }, (_, index) => {
                 const tick = firstVisible + index;
-                const tickNotes = tick === day ? notes : notesForDate(addDays(birthdate, tick - 1), birth, scope.birthdayCalendar);
+                const tickNotes = tick === day ? notes : notesAt(addDays(birthdate, tick - 1));
                 return <div key={tick} data-milestone={milestone(tick)} data-calendar={tickNotes[0]?.kind}
                   title={tickNotes.length ? tickNotes.map(note => note.label).join(" · ") : undefined} data-day={tick} className={styles.tick} aria-hidden="true"
                   data-entry={markers.data?.days.has(tick) || (tick === day && !!selectedEntries?.length)} data-selected={day === tick} data-today={today === tick}
@@ -184,7 +210,7 @@ function Timeline({ scope, birthdate, today, lastDay, initialDay }: {
         )) : (
           <div className={styles.empty}>
             <p>{day > today ? "未来的日子，还没有到来" : "这一天还没有记录"}</p>
-            {day <= today && <Link href={`${base}/journal/new?day=${day}`}>添加记录</Link>}
+            {day <= today && day >= (scope.firstDay ?? 1) && <Link href={`${base}/journal/new?day=${day}`}>添加记录</Link>}
           </div>
         )}
       </section>

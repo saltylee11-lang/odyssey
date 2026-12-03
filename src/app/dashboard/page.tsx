@@ -1,3 +1,4 @@
+import { TrialSync } from "./TrialSync";
 import { Dashboard } from "./Dashboard";
 import { Suspense } from "react";
 import { getReader } from "@/lib/db";
@@ -14,5 +15,7 @@ async function LoadedDashboard() {
   if (!user) redirect("/");
   const [profile, entries] = await Promise.all([getProfile(), getEntries(3)]);
   if (!profile) redirect("/");
-  return <Dashboard profile={profile} entries={entries} />;
+  const source = user.user_metadata.odyssey_trial_source;
+  return <>{typeof source === "string" && <TrialSync source={source} owner={profile.id} email={profile.email}/>}
+    <Dashboard profile={profile} entries={entries} /></>;
 }

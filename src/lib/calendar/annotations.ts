@@ -10,8 +10,8 @@ const fixedFestivals: Record<number, { since: number; label: string }> = {
 const annual: Record<string, number[]> = annualDates;
 const schedule: Record<string, string> = holidayDates;
 
-type Kind = 'birthday' | 'work' | 'off' | 'festival' | 'term';
-export type CalendarNote = { kind: Kind; label: string };
+type Kind = 'celebration' | 'birthday' | 'work' | 'off' | 'festival' | 'term';
+export type CalendarNote = { kind: Kind; label: string; id?: string };
 
 export function notesForDate(date: Date, birth?: Date, calendar: 'solar' | 'lunar' = 'solar'): CalendarNote[] {
   const year = date.getFullYear();

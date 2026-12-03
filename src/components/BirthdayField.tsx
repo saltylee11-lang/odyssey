@@ -6,24 +6,24 @@ import styles from './birthdayField.module.css';
 
 type Props = {
   value: string; calendar: BirthdayCalendar; today: string; onChange: (value: string) => void;
-  onCalendar: (calendar: BirthdayCalendar) => void; locked?: boolean; busy?: boolean; label?: string;
+  onCalendar: (calendar: BirthdayCalendar) => void; locked?: boolean; busy?: boolean; label?: string; purpose?: 'birthday' | 'celebration';
 };
 
-export function BirthdayField({ value, calendar, today, onChange, onCalendar, locked, busy, label = '出生日期' }: Props) {
+export function BirthdayField({ value, calendar, today, onChange, onCalendar, locked, busy, label = '出生日期', purpose = 'birthday' }: Props) {
   const id = useId();
   return <fieldset className={styles.field} disabled={busy}>
     <legend>{label}</legend>
-    <div className={styles.switcher} role="group" aria-label="生日历法">
+    <div className={styles.switcher} role="group" aria-label={purpose === 'birthday' ? '生日历法' : '庆祝日历法'}>
       {(['solar','lunar'] as const).map(type => <button key={type} type="button" aria-pressed={calendar === type}
         onClick={() => onCalendar(type)}>{type === 'lunar' ? '农历' : '公历'}</button>)}
     </div>
-    {calendar === 'solar' ? <input id={id} aria-label={label} type="date" autoComplete="bday" required
+    {calendar === 'solar' ? <input id={id} aria-label={label} type="date" autoComplete={purpose === 'birthday' ? 'bday' : 'off'} required
       min="0001-01-01" max={today} value={value} disabled={locked} onChange={e => onChange(e.target.value)} /> :
-      <LunarFields value={value} today={today} locked={locked} onChange={onChange} />}
+      <LunarFields value={value} today={today} locked={locked} onChange={onChange} purpose={purpose} />}
   </fieldset>;
 }
 
-function LunarFields({ value, today, onChange, locked }: Pick<Props, 'value' | 'today' | 'onChange' | 'locked'>) {
+function LunarFields({ value, today, onChange, locked, purpose }: Pick<Props, 'value' | 'today' | 'onChange' | 'locked' | 'purpose'>) {
   const [choice, setChoice] = useState(() => asLunar(value) ?? {year: 0, month: 0, day: 0});
   const current = asLunar(today);
   const lastYear = current?.year ?? Math.min(lastLunarYear, Number(today.slice(0,4)));
@@ -54,7 +54,7 @@ function LunarFields({ value, today, onChange, locked }: Pick<Props, 'value' | '
       </select>
     </div>
     {value && asLunar(value) && <small className={styles.hint}>对应公历 {value}</small>}
-    {choice.month < 0 && <small className={styles.hint}>当年没有这个闰月时，在同名月份庆生。</small>}
+    {choice.month < 0 && <small className={styles.hint}>{purpose === 'birthday' ? '当年没有这个闰月时，在同名月份庆生。' : '按年重复时，遇到没有这个闰月的年份，在同名月份纪念。'}</small>}
     {value && !asLunar(value) && <small className={styles.hint}>农历可选年份为 {firstLunarYear} 至 {lastYear} 年。</small>}
   </>;
 }

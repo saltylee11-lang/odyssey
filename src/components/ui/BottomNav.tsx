@@ -6,7 +6,7 @@ import { Brand } from "./Brand";
 
 const items = [
   ["/dashboard", "当下"], ["/journal/new", "航海日志"], ["/timeline", "时间轴"],
-  ["/search", "航海图"], ["/settings", "设置"],
+  ["/search", "航海图"], ["/celebrations", "庆祝日"], ["/settings", "设置"],
 ];
 
 export function BottomNav() {

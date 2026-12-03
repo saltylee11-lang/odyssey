@@ -3,10 +3,13 @@
 import { useState, useRef, useEffect, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/auth/client";
+import Link from "next/link";
 import Image from "next/image";
 import { shanghaiDate } from "@/lib/birthdate";
 import { BirthdayField } from "@/components/BirthdayField";
 import type { BirthdayCalendar } from "@/lib/calendar/lunar";
+import { beginRegistration, readBinding, setBinding } from "@/lib/trial-binding";
+import { saveTrialBirthday, saveTrialSetting, trialProfile } from "@/lib/trial-journal";
 import { ArrowUpRight } from "@/components/ui/ArrowUpRight";
 
 
@@ -33,17 +36,41 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [hasLocalData, setHasLocalData] = useState(false);
 
+  const [hasTrial, setHasTrial] = useState(false);
+  const [waitingEmail, setWaitingEmail] = useState("");
+  const [trialName, setTrialName] = useState("");
   useEffect(() => {
-
+    function loadLocal() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const legacyUser = localStorage.getItem("odyssey_user");
+        if (legacyUser && localStorage.getItem("odyssey_entries")) setHasLocalData(true);
+        const action = params.get("error") === "auth_failed" ? "login" : params.get("trial");
+        const binding = readBinding();
+        if (localStorage.getItem("odyssey:trial:start")) {
+          const profile = trialProfile();
+          if (!binding || binding.phase === "waiting") {
+            setHasTrial(true);
+            setTrialName(profile.hasBirthday ? profile.name : "");
+            setName(profile.name); setBirthdate(profile.hasBirthday ? profile.birthdate : ""); setBirthdayCalendar(profile.birthdayCalendar);
+          }
+        }
+        if (binding) {
+          setEmail(binding.email); setRegEmail(binding.email);
+          if (binding.phase === "waiting") setWaitingEmail(binding.email);
+        }
+        if (action === "register" || action === "login") {
+          setMode(binding || action === "login" ? "login" : "register");
+          if (binding?.phase === "waiting") setNotice("邮箱确认后，在这个浏览器登录即可同步。");
+          if (params.get("error") === "auth_failed") setNotice("请用注册邮箱登录。在原来的试用浏览器登录后，日记会自动同步。");
+          dialog.current?.showModal();
+        }
+      } catch { /* Ordinary account login is available with local storage disabled. */ }
+    }
+    loadLocal();
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) router.replace("/dashboard");
     });
-    // Check for local data to migrate
-    if (typeof window !== "undefined") {
-      const localUser = localStorage.getItem("odyssey_user");
-      const localEntries = localStorage.getItem("odyssey_entries");
-      if (localUser && localEntries) setHasLocalData(true);
-    }
   }, [router, supabase]);
 
 
@@ -67,7 +94,7 @@ export default function Home() {
       return;
     }
 
-    await migrateIfNeeded();
+    await migrateIfNeeded(signInData.user?.email);
     window.location.replace("/dashboard");
   }
 
@@ -88,34 +115,57 @@ export default function Home() {
 
     setLoading(true);
 
+    if (hasTrial) {
+      const {data:ready,error:checkError}=await supabase.rpc("trial_registration_ready");
+      if (checkError || ready !== true) {
+        setError("暂时无法连接试用同步服务。你的记录仍在本地，可以继续试用，稍后再注册。");
+        setLoading(false);
+        return;
+      }
+    }
+    if (hasTrial && !trialName) {
+      const local=trialProfile();
+      const result=await saveTrialBirthday(birthdate,local.hasBirthday ? local.birthdate : '',birthdayCalendar,local.birthdayCalendar);
+      if (result.error) throw Error(result.error);
+      saveTrialSetting("name",name.trim());
+    }
+    const prior = hasTrial ? readBinding() : null;
+    const binding = hasTrial ? beginRegistration(regEmail) : null;
+    const trial = binding ? trialProfile() : null;
     const { data: signUpData, error: authErr } = await supabase.auth.signUp({
-      email: regEmail,
+      email: regEmail.trim(),
       password: regPassword,
       options: {
-        data: { name: name.trim(), birthdate, birthday_calendar: birthdayCalendar },
+        emailRedirectTo: window.location.origin + "/api/auth/callback",
+        data: trial && binding ? {
+          name:trial.name, birthdate:trial.birthdate, birthday_calendar:trial.birthdayCalendar,
+          odyssey_trial_source:binding.source, atlas_display:trial.atlasDisplay,
+        } : { name: name.trim(), birthdate, birthday_calendar: birthdayCalendar },
       },
     });
 
-    if (authErr) {
-      setError(authErr.message);
+    if (authErr || (signUpData.user?.identities?.length === 0 && !signUpData.session)) {
+      if (binding && !prior && (!authErr || (authErr.status && authErr.status < 500)) && readBinding()?.source === binding.source) setBinding(null);
+      setError(authErr?.message ?? "未能创建新账号。请核对注册邮箱，试用记录仍保存在本机。");
       setLoading(false);
       return;
     }
 
     // If email confirmation is required, show message instead of redirecting
     if (!signUpData.session) {
+      if (binding) setWaitingEmail(binding.email);
       setEmail(regEmail);
-      setNotice("确认邮件已发出。打开邮件完成确认后，用这个邮箱登录。");
+      setNotice(binding ? "确认邮件已发出。验证邮箱后，在这个浏览器登录，试用日记会自动同步。" : "确认邮件已发出。打开邮件完成确认后，用这个邮箱登录。");
       setMode("login");
       setLoading(false);
       return;
     }
 
-    await migrateIfNeeded();
+    await migrateIfNeeded(signUpData.user?.email);
     window.location.replace("/dashboard");
   }
 
-  async function migrateIfNeeded() {
+  async function migrateIfNeeded(email?: string) {
     if (!hasLocalData) return;
     const localUser = localStorage.getItem("odyssey_user");
     const localEntries = localStorage.getItem("odyssey_entries");
@@ -123,7 +173,10 @@ export default function Home() {
 
     try {
       const { importLocalData } = await import("@/actions/migration");
-      await importLocalData(JSON.parse(localUser), JSON.parse(localEntries));
+      const legacy = JSON.parse(localUser), entries = JSON.parse(localEntries);
+      if (!email || legacy.email?.trim().toLowerCase() !== email.toLowerCase()) return;
+      const {imported} = await importLocalData(legacy, entries);
+      if (imported !== entries.length) return;
       localStorage.removeItem("odyssey_user");
       localStorage.removeItem("odyssey_entries");
       setHasLocalData(false);
@@ -147,8 +200,8 @@ export default function Home() {
         <button className="dialog-close" type="button" aria-label="关闭登录窗口" onClick={() => dialog.current?.close()}>×</button>
         <section className="auth-panel">
           <div className="auth-form-wrap">
-            <h2 id="auth-title">{registering ? "写下第一页" : "翻开航海日志"}</h2>
-            <p className="auth-intro">{registering ? "从今天起，把你的所思所想留在这里。" : "今日无风无浪，我们继续起航。"}</p>
+            <h2 id="auth-title">{registering ? (trialName ? "留下这本日记" : "写下第一页") : "翻开航海日志"}</h2>
+            <p className="auth-intro">{registering ? (trialName ? trialName + "，注册后，你的试用记录会自动同步到新账号。" : "从今天起，把你的所思所想留在这里。") : "今日无风无浪，我们继续起航。"}</p>
             <div className="auth-switch" aria-label="账户操作">
               {(["login", "register"] as const).map((tab) => (
                 <button key={tab} type="button" disabled={loading} aria-pressed={mode === tab} onClick={() => {
@@ -157,22 +210,26 @@ export default function Home() {
               ))}
             </div>
             {hasLocalData && <p className="form-note">发现旧版的本地记录，登录后将导入。</p>}
+            {waitingEmail && <p className="form-note">本次同步邮箱为 {waitingEmail}。 <button type="button" disabled={loading} onClick={() => {
+              if (readBinding()?.phase !== "waiting" || !window.confirm("改用其他邮箱注册？本地日记会保留，并等待与新邮箱同步。")) return;
+              setBinding(null); setWaitingEmail(""); setRegEmail(""); setEmail(""); setMode("register"); setError(""); setNotice("");
+            }}>更换邮箱</button></p>}
             {notice && <p className="form-note" role="status">{notice}</p>}
             <form key={mode} onSubmit={async (event) => {
               try { await (registering ? handleRegister(event) : handleLogin(event)); }
-              catch { setError("连接失败，请稍后再试。"); setLoading(false); }
+              catch (error) { setError(error instanceof Error ? error.message : "连接失败，请稍后再试。"); setLoading(false); }
             }}>
-              {registering && <label>怎么称呼你<input autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} required /></label>}
+              {registering && !trialName && <label>怎么称呼你<input autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} required /></label>}
               <label>邮箱<input type="email" autoComplete="email" placeholder="you@example.com" value={registering ? regEmail : email}
                 onChange={(e) => (registering ? setRegEmail : setEmail)(e.target.value)} required /></label>
               <label>密码<input type="password" autoComplete={registering ? "new-password" : "current-password"} placeholder={registering ? "至少 6 位" : "输入你的密码"} minLength={registering ? 6 : undefined}
                 value={registering ? regPassword : password} onChange={(e) => (registering ? setRegPassword : setPassword)(e.target.value)} required /></label>
-              {registering && <div><BirthdayField value={birthdate} today={latestBirthday} calendar={birthdayCalendar}
+              {registering && !trialName && <div><BirthdayField value={birthdate} today={latestBirthday} calendar={birthdayCalendar}
                 busy={loading} onCalendar={setBirthdayCalendar} onChange={setBirthdate} /></div>}
               {error && <p className="form-error" role="alert">{error === "Invalid login credentials" ? "邮箱或密码不正确，请再试一次。" : error}</p>}
-              <button type="submit" disabled={loading} className="ink-button">{loading ? "连接中…" : registering ? "创建日记本" : "登录日记本"}<span aria-hidden="true">→</span></button>
+              <button type="submit" disabled={loading} className="ink-button">{loading ? "连接中…" : registering ? (trialName ? "注册并同步" : "创建日记本") : "登录日记本"}<span aria-hidden="true">→</span></button>
             </form>
-            <div className="trial-invite"><a href="/trial/dashboard">本地试用 <span aria-hidden="true">→</span></a><small>免注册，记录保存在本地。</small></div>
+            <div className="trial-invite"><Link href="/trial/dashboard" prefetch={false}>本地试用 <span aria-hidden="true">→</span></Link><small>免注册，记录保存在本地。</small></div>
           </div>
         </section>
       </dialog>

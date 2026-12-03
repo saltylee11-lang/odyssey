@@ -1,3 +1,4 @@
+import { assertTrialWritable } from './trial-binding';
 import { journalRows } from './restore-journal';
 import { presenceRows, type PresenceFile } from './import-presence';
 import { notifyTrial, openTrial, trialEntries, trialOwner, type TrialEntry, type TrialMessage } from './trial-journal';
@@ -37,6 +38,7 @@ export async function previewTrialImport(file: Record<string,unknown>): Promise<
 
 export async function confirmTrialImport(plan: ImportPlan) {
   const save = () => {
+      assertTrialWritable();
     let added = 0;
     try {
       for (const row of missing(plan.rows,plan.presence)) {

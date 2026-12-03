@@ -22,7 +22,7 @@ const JournalField = dynamic(() => import("@/components/ui/JournalField").then(m
 
 const reflectionPrompt = "Cue → Craving → Resonse → Reward";
 
-type Entry = { tags: string[]; content: string; summary: string; dayNumber: number; createdAt: string };
+type Entry = { userId?: string; tags: string[]; content: string; summary: string; dayNumber: number; createdAt: string };
 type Message = { sequence: number; role: string; content: string };
 
 export function JournalDetailView({ entry, messages, birthdate, display, trial = false,
@@ -43,7 +43,7 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
   const [chatLoading, setChatLoading] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  const apiKey = useSyncExternalStore(subscribeKey, () => readJournalKey(trial), () => "");
+  const apiKey = useSyncExternalStore(subscribeKey, () => readJournalKey(trial, entry.userId), () => "");
   const [editingSummary, setEditingSummary] = useState(false);
   const [editedSummary, setEditedSummary] = useState("");
   const [resummarizing, setResummarizing] = useState(false);

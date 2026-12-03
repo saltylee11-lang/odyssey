@@ -1,3 +1,4 @@
+import { assertTrialWritable } from './trial-binding';
 import { addDays, format, parseISO } from 'date-fns';
 import { journalDayOffset, remainingBirthdateChanges, shanghaiDate } from './birthdate';
 import { asLunar, dateDisplay, type BirthdayCalendar } from './calendar/lunar';
@@ -13,6 +14,7 @@ export type TrialEntry = {
 type TrialBirthday = { date: string; calendar: BirthdayCalendar; year: number | null; used: number; earliest: string };
 export function notifyTrial() { window.dispatchEvent(new Event('odyssey-trial')); }
 export function saveTrialSetting(key: 'name' | 'avatar' | 'last-export' | 'atlas-display', value: string | null) {
+  assertTrialWritable();
   if (value === null) localStorage.removeItem(root + key);
   else localStorage.setItem(root + key, value);
   notifyTrial();
@@ -32,7 +34,7 @@ export function trialProfile() {
   const journalOrigin = openTrial(), saved = readBirthday();
   const birthdate = saved?.date ?? journalOrigin;
   return {
-    id: trialOwner, email: '', name: localStorage.getItem(root+'name') ?? '本地试用', avatar: localStorage.getItem(root+'avatar'),
+    id: trialOwner, email: '', name: localStorage.getItem(root+'name') ?? '', avatar: localStorage.getItem(root+'avatar'),
     birthdate, hasBirthday: !!saved, birthdayCalendar: saved?.calendar ?? 'solar' as BirthdayCalendar,
     journalOrigin, firstDay: 1 - journalDayOffset(birthdate, saved?.earliest ?? journalOrigin),
     birthdateUsed: saved?.used ?? 0, birthdateYear: saved?.year ?? null,
@@ -41,6 +43,7 @@ export function trialProfile() {
 }
 export async function saveTrialBirthday(date: string, previous: string, calendar: BirthdayCalendar, previousCalendar: BirthdayCalendar) {
   const save = () => {
+    assertTrialWritable();
     const profile = trialProfile(), today = shanghaiDate(), year = Number(today.slice(0,4));
     if ((profile.hasBirthday ? profile.birthdate : '') !== previous || profile.birthdayCalendar !== previousCalendar)
       return { error: '出生日期已在其他页面更新，请重新打开后修改。', refresh: true };
@@ -70,12 +73,14 @@ export function trialEntries(birthdate = openTrial()): TrialEntry[] {
   return entries.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
 export function writeTrial(entry: TrialEntry, birthdate: string) {
+  assertTrialWritable();
   const dayNumber = entry.dayNumber + journalDayOffset(birthdate, openTrial());
   localStorage.setItem(prefix+entry.id, JSON.stringify({...entry, dayNumber}));
   notifyTrial();
 }
 export async function updateTrialEntry(id: string, edit: (entry: TrialEntry) => TrialEntry) {
   const save = () => {
+    assertTrialWritable();
     const value = localStorage.getItem(prefix + id);
     if (!value) throw Error('这篇日记已移除，请返回时间轴。');
     localStorage.setItem(prefix + id, JSON.stringify(edit(JSON.parse(value))));

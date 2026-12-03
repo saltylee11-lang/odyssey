@@ -20,6 +20,7 @@ import timeline from '../timeline/timeline.module.css';
 const JournalEditor = dynamic(() => import('../journal/new/JournalEditor').then(m => m.JournalEditor));
 const JournalDetailView = dynamic(() => import('../journal/JournalDetailView').then(m => m.JournalDetailView));
 
+const Celebrations = dynamic(() => import('../celebrations/Celebrations').then(m => m.Celebrations));
 const Settings = dynamic(() => import('../settings/Settings').then(m=>m.Settings));
 type Book = { profile: ReturnType<typeof trialProfile>; entries: TrialEntry[]; revision: string };
 export function TrialNotebook({ route, day }: { route: string; day: number | null }) {
@@ -46,6 +47,7 @@ export function TrialNotebook({ route, day }: { route: string; day: number | nul
   if (route === 'dashboard') return <Dashboard trial profile={profile} entries={book.entries.slice(0,3)} />;
   if (route === 'journal/new') return <JournalEditor key={String(day)} owner={trialOwner} birthdate={profile.birthdate} journalOrigin={profile.journalOrigin} day={day !== null && day >= profile.firstDay ? day : null} guided={false} />;
   if (route === 'timeline') return <main className={timeline.page}><h1 className="journal-title">时间轴</h1><TimelineReader scope={{owner:trialOwner,birthday:profile.birthdate,display:profile.atlasDisplay,hasBirthday:profile.hasBirthday,birthdayCalendar:profile.birthdayCalendar,firstDay:profile.firstDay,offset:journalDayOffset(profile.birthdate,profile.journalOrigin),revision:book.revision}} /></main>;
+  if (route === 'celebrations') return <Celebrations owner={trialOwner} birthday={profile.birthdate} display={profile.atlasDisplay} />;
   if (route === 'search') return <TrialAtlas book={book}/>;
   if (route === 'settings') return <Settings trial hasBirthday={profile.hasBirthday} profile={profile} entryCount={book.entries.length} version={version}/>;
   const entry = book.entries.find(e=>route==='journal/'+e.id);

@@ -248,7 +248,7 @@ main.max-w-lg { max-width: 740px; padding-top: 36px; }
   .app-bar nav {
     position: fixed; z-index: 40; bottom: var(--mobile-nav-bottom); inset-inline: 0; margin-inline: auto;
     width: min(430px, calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 4px;
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: 4px;
     border: 1px solid #bccac5; border-radius: 32px; background: #f8f9f4;
     box-shadow: inset 0 1px 0 #fff, 0 5px 18px rgb(25 56 59 / 14%);
   }
@@ -287,10 +287,8 @@ main.max-w-lg { max-width: 740px; padding-top: 36px; }
 .today-heading h1 { flex: none; }
 .journal-paragraphs > p:empty { min-height: 1lh; }
 .journal-paragraphs { --paragraph-gap: .68em; }
+/* Reserve the paragraph gap on Enter, before the first character is typed. */
 .journal-paragraphs > p + p { margin-block-start: var(--paragraph-gap); }
-/* An explicitly empty paragraph already supplies a full blank line. */
-.journal-paragraphs > p:is(:empty, :has(> br.ProseMirror-trailingBreak:only-child)),
-.journal-paragraphs > p:is(:empty, :has(> br.ProseMirror-trailingBreak:only-child)) + p { margin-block-start: 0; }
 .journal-prose { font: clamp(17px, 2vw, 20px)/2 var(--display); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialogue { border: 1px solid var(--line); border-radius: 6px; padding: 16px; overflow-wrap: anywhere; background: #fffef9; }
 .dialogue[data-role=assistant] { background: #eaf0e9; border-inline-start: 3px solid #608380; }
@@ -330,3 +328,19 @@ body [data-moment] { background: var(--moment-bg); border-color: var(--moment-li
  .paper-tools .draft-status:not(:empty) { padding-top: 6px; }
  .paper-tools .moment-buttons { margin-right: auto; }
 }
+
+@media (min-width: 701px) and (max-width: 900px) {
+  .app-bar nav { gap: 2px; }
+  .app-bar nav a { padding-inline: 9px; white-space: nowrap; }
+}
+@media (max-width: 360px) {
+  .app-bar nav { grid-template-columns: 1fr 1.4fr 1fr 1fr 1fr 1fr; }
+  .app-bar nav a { font-size: 12px; }
+}
+.calendar-notes [data-kind=celebration] { background: #f5e8ce; color: #73511e; }
+
+.trial-return { align-self: center; color: var(--muted); font-size: 14px; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
+.trial-sync { padding: 14px 18px; margin: 16px auto; width: min(680px, calc(100% - 40px)); border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.trial-sync button, .trial-drafts a { text-decoration: underline; text-underline-offset: 3px; }
+.trial-drafts { color: var(--muted); margin-block: 10px; font-size: 14px; }
+.trial-drafts a { display: inline-block; padding: 6px 8px; }

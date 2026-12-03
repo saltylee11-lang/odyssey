@@ -1,0 +1,33 @@
+.page { width: min(780px, calc(100% - 40px)); margin: clamp(28px, 5vh, 60px) auto 100px; color: var(--ink); }
+.header, .row, .foot, .actions, .options { display: flex; align-items: center; gap: 12px; }
+.header { justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
+.header h1 { font: 600 clamp(32px, 4vw, 44px)/1.3 var(--display); }
+.page button { min-height: 40px; cursor: pointer; }
+.page button:disabled { opacity: .5; cursor: default; }
+.primary { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 6px 16px; border-radius: 6px; }
+.empty { padding: 54px 0; text-align: center; }
+.page h2 { overflow-wrap: anywhere; font: 600 clamp(20px, 2.5vw, 27px)/1.45 var(--display); }
+.empty p, .note, .message, .when, .foot { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.empty p, .message { margin-top: 12px; }
+.list { list-style: none; }
+.list li { padding: 22px 0 16px; border-bottom: 1px solid var(--line); }
+.row { justify-content: space-between; }
+.row > div { min-width: 0; }
+.when { margin-top: 4px; }
+.page time { white-space: pre-line; }
+.count { flex-shrink: 0; font-size: 13px; color: #765622; }
+.count strong { font: 500 clamp(22px, 3vw, 35px)/1.2 var(--display); }
+.foot { flex-wrap: wrap; margin-top: 9px; gap: 4px 12px; font-size: 13px; }
+.foot button, .delete { margin-left: auto; }
+.page a:hover, .foot button:hover, .message button { text-decoration: underline; text-underline-offset: 4px; }
+.editor { margin: 20px 0; background: #fffcf4; border: 1px solid var(--line); padding: clamp(16px, 3vw, 28px); border-radius: 8px; }
+.editor > fieldset { min-width: 0; display: grid; gap: 14px; margin-top: 12px; border: 0; }
+.editor label, .editor legend { color: var(--muted); font-size: 14px; }
+.editor input:not([type=checkbox]) { display: block; width: min(100%, 27rem); color: var(--ink); margin-top: 5px; min-height: 42px; background: #fffefa; border: 1px solid #b1c0b7; border-radius: 5px; padding: 5px 10px; font-size: 16px; }
+.editor input[type=date] { width: min(100%, 14rem); }
+.options, .actions { flex-wrap: wrap; }
+.options label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--ink); }
+.options input { accent-color: var(--ink); }
+.note { font-size: 13px; }
+.error, .danger { color: #924a40; }
+@media (max-width: 700px) { .page { margin: 24px auto var(--mobile-nav-clearance); } }
