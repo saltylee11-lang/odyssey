@@ -171,6 +171,7 @@ a, button { transition-property: color, background-color, border-color, opacity;
 .today-heading > span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .today-cover { display: grid; grid-template-columns: 1.3fr 1fr; border: 1px solid var(--line); background: #eef0e9; }
 .today-text { padding: clamp(24px,4vw,64px); align-self: center; }
+.today-date { display: block; white-space: pre-line; font-size: 14px; line-height: 1.55; margin: -8px 0 18px; color: var(--muted); }
 .day-label { color: var(--muted); font-size: 14px; }
 .today-text h2 { font-family: var(--display); font-size: clamp(20px,2vw,29px); margin: 6px 0 18px; white-space: nowrap; }
 .today-text strong { font: normal clamp(50px,6.1vw,82px)/1.15 Georgia,serif; letter-spacing: -.065em; }
@@ -196,8 +197,25 @@ a, button { transition-property: color, background-color, border-color, opacity;
 main.max-w-lg { max-width: 740px; padding-top: 36px; }
 .journal-title { margin-bottom: 6px; }
 .writing-paper { border: 1px solid var(--line); border-top: 2px solid var(--ink); border-radius: 2px; padding: clamp(20px,4vw,42px); background: #fffef9; }
-.writing-paper textarea { width: 100%; min-height: clamp(250px,32svh,420px); font: 18px/1.68 -apple-system, BlinkMacSystemFont, var(--font-sans); caret-color: var(--ink); padding: 8px 2px; }
-.writing-paper textarea::placeholder { color: #657174; font-size: 16px; }
+/* Size the native insertion caret to the glyph while letting the lines breathe independently. */
+@font-face {
+  font-family: "Odyssey Journal";
+  src: local("PingFangSC-Regular"), local("PingFang SC Regular"), local("Microsoft YaHei"),
+    local("Noto Sans CJK SC Regular"), local("Noto Sans SC Regular"), local("Arial");
+  ascent-override: 86%;
+  descent-override: 14%;
+  line-gap-override: 0%;
+}
+.journal-input-wrap { display: grid; min-width: 0; }
+.journal-input-host, .journal-input-prompt { grid-area: 1 / 1; min-width: 0; }
+.journal-input-host { display: grid; }
+.journal-input.ProseMirror {
+  min-width: 0; min-height: 13rem; padding: 8px 2px; outline: none;
+  font: 18px/1.64 "Odyssey Journal", Arial, var(--font-sans, sans-serif);
+  color: var(--ink); caret-color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.writing-paper .journal-input-wrap { min-height: clamp(250px,32svh,420px); }
+.journal-input-prompt { align-self: start; pointer-events: none; user-select: none; color: #657174; padding: 8px 2px; font-size: 16px; line-height: 1.65; }
 .paper-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
 .writing-paper .paper-meta { margin-bottom: 14px; }
 .growing-textarea { display: block; field-sizing: content; resize: none; overflow-y: hidden; flex-shrink: 0; }
@@ -268,7 +286,11 @@ main.max-w-lg { max-width: 740px; padding-top: 36px; }
 .today-heading { align-items: center; }
 .today-heading h1 { flex: none; }
 .journal-paragraphs > p:empty { min-height: 1lh; }
-.journal-paragraphs > p + p:not(:empty) { margin-block-start: .34em; }
+.journal-paragraphs { --paragraph-gap: .68em; }
+.journal-paragraphs > p + p { margin-block-start: var(--paragraph-gap); }
+/* An explicitly empty paragraph already supplies a full blank line. */
+.journal-paragraphs > p:is(:empty, :has(> br.ProseMirror-trailingBreak:only-child)),
+.journal-paragraphs > p:is(:empty, :has(> br.ProseMirror-trailingBreak:only-child)) + p { margin-block-start: 0; }
 .journal-prose { font: clamp(17px, 2vw, 20px)/2 var(--display); white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialogue { border: 1px solid var(--line); border-radius: 6px; padding: 16px; overflow-wrap: anywhere; background: #fffef9; }
 .dialogue[data-role=assistant] { background: #eaf0e9; border-inline-start: 3px solid #608380; }
@@ -284,7 +306,27 @@ main.max-w-lg { max-width: 740px; padding-top: 36px; }
 .today-text .calendar-notes { justify-content: flex-start; margin: -10px 0 18px; }
 
 .draft-status { line-height: 1.5; color: var(--muted); font-size: 12px; }
-.body-edit textarea { width: 100%; min-height: 13rem; font: 18px/1.68 -apple-system, BlinkMacSystemFont, var(--font-sans); caret-color: var(--ink); }
 .entry-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: 14px; border-top: 1px solid var(--line); }
 .entry-tools > * { display: inline-flex; min-height: 44px; align-items: center; font-size: 14px; }
 .entry-tools > :is(button, a):hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.trial-invite { display: grid; justify-items: center; margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--line); }
+.trial-invite a { padding: 8px; color: var(--ink); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; }
+.trial-invite small { color: var(--muted); font-size: 12px; }
+[data-moment="gold"] { --moment-ink: #795025; --moment-line: #c8a66b; --moment-bg: linear-gradient(142deg,#fff4d3 0%,#ffe5bd 50%,#f4d0bd 100%); }
+[data-moment="blue"] { --moment-ink: #32496b; --moment-line: #93a9c4; --moment-bg: linear-gradient(142deg,#edf0fa 0%,#dae6f2 54%,#cbd7ec 100%); }
+body [data-moment] { background: var(--moment-bg); border-color: var(--moment-line); color: var(--moment-ink); }
+.moment-label { display: block; margin: 0 0 7px; font-size: 12px; letter-spacing: .05em; color: var(--moment-ink); }
+.moment-buttons { display: inline-flex; align-items: center; gap: 4px; }
+.moment-buttons button { border-radius: 16px; padding: 5px 8px; font-size: 12px; color: #46565d; min-height: 36px; }
+.moment-buttons button::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: #c4914a; }
+.moment-buttons [data-tone=blue]::before { background: #7794b7; }
+.moment-buttons [aria-pressed=true] { background: #ffffffa8; box-shadow: inset 0 0 0 1px var(--moment-line); color: var(--moment-ink); }
+.paper-tools { flex-wrap: wrap; gap: 0 6px; }
+.paper-tools .draft-status { margin-right: auto; }
+.paper-tools .moment-buttons button { gap: 0; padding-inline: 6px; }
+@media(max-width:420px) {
+ .paper-tools .draft-status { flex: 1 0 100%; }
+ .paper-tools .draft-status:not(:empty) { padding-top: 6px; }
+ .paper-tools .moment-buttons { margin-right: auto; }
+}

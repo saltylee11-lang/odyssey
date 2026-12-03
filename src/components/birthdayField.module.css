@@ -1,0 +1,8 @@
+.field { min-width: 0; border: 0; padding: 0; }
+.field legend { font-size: .875rem; margin-bottom: 5px; }
+.switcher { display: flex; width: fit-content; gap: 2px; border: 1px solid var(--line); border-radius: 6px; padding: 2px; margin: 1px 0 9px; }
+.switcher button { padding: 5px 13px; border-radius: 4px; font-size: 13px; }
+.switcher button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.lunarFields { display: flex; flex-wrap: wrap; gap: 6px; }
+.lunarFields select { min-width: 0; padding: 7px; min-height: 40px; color: var(--ink); background: #fffef9; border: 1px solid #b5c3bd; border-radius: 5px; font: inherit; font-size: 16px; }
+.hint { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; }

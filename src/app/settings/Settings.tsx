@@ -3,25 +3,45 @@
 import { useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getProfile, saveAvatar, updateProfile } from '@/actions/profile';
+import { getProfile, saveAvatar, updateBirthdate, updateProfile } from '@/actions/profile';
 import { getAllEntries, refreshAfterImport } from '@/actions/journal';
 import { createClient } from '@/lib/auth/client';
 import { prepareAvatar } from '@/lib/avatar';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
+import { remainingBirthdateChanges, shanghaiDate } from '@/lib/birthdate';
+import { backupDate, downloadBackup } from '@/lib/backup-file';
+import type { ImportPlan } from '@/lib/journal-import';
+import { BirthdayField } from '@/components/BirthdayField';
+import { parseISO } from 'date-fns';
+import { displayDay } from '@/lib/calendar/display';
+import { asLunar, type BirthdayCalendar } from '@/lib/calendar/lunar';
+import { AtlasDateSettings } from './AtlasDateSettings';
+import { saveTrialBirthday, saveTrialSetting, trialBackup, trialEntries } from '@/lib/trial-journal';
+import { journalKeyName, readJournalKey, subscribeKey } from '@/lib/journal-key';
 import { Recommend } from './Recommend';
 import styles from './settings.module.css';
 
 type Profile = NonNullable<Awaited<ReturnType<typeof getProfile>>>;
-export function Settings({ profile, entryCount, version }: { profile: Profile; entryCount: number | null; version: string }) {
+export function Settings({ profile, entryCount, version, trial = false, hasBirthday = true }: { trial?: boolean; hasBirthday?: boolean; profile: Profile; entryCount: number | null; version: string }) {
   const router = useRouter();
   const { toast } = useToast();
-  const db = createClient();
-  const [name, setName] = useState(profile.name);
+  const [editing, setEditing] = useState<'name' | 'birthday' | null>(null);
+  const [calendar, setCalendar] = useState<BirthdayCalendar>(profile.birthdayCalendar);
+  const [originalCalendar, setOriginalCalendar] = useState(profile.birthdayCalendar);
+  const [value, setValue] = useState('');
+  const [editError, setEditError] = useState('');
+  const [original, setOriginal] = useState('');
+  const nameButton = useRef<HTMLButtonElement>(null);
+  const birthdayButton = useRef<HTMLButtonElement>(null);
+  const today = shanghaiDate();
+  const remaining = remainingBirthdateChanges(profile.birthdateYear, profile.birthdateUsed, today);
   const [photo, setPhoto] = useState(profile.avatar);
   const [busy, setBusy] = useState('');
   const lock = useRef(false);
   const [dataNote, setDataNote] = useState('');
+  const [lastExport, setLastExport] = useState(profile.lastExport);
+  const [preview, setPreview] = useState<ImportPlan | null>(null);
   const photoFile = useRef<HTMLInputElement>(null);
   const backupFile = useRef<HTMLInputElement>(null);
   async function run(action: string, task: () => Promise<void>) {
@@ -30,6 +50,43 @@ export function Settings({ profile, entryCount, version }: { profile: Profile; e
     setBusy(action);
     try { await task(); } catch (e) { toast(e instanceof Error ? e.message : '操作失败，请重试。', 'error'); }
     finally { lock.current = false; setBusy(''); }
+  }
+  function edit(field: 'name' | 'birthday') {
+    const current = field === 'name' ? profile.name : hasBirthday ? profile.birthdate : '';
+    setCalendar(profile.birthdayCalendar);
+    setOriginalCalendar(profile.birthdayCalendar);
+    setValue(current);
+    setOriginal(current);
+    setEditError('');
+    setEditing(field);
+  }
+  function closeEditor() {
+    const trigger = editing === 'name' ? nameButton : birthdayButton;
+    setEditing(null);
+    setValue('');
+    setEditError('');
+    requestAnimationFrame(() => trigger.current?.focus());
+  }
+  async function saveField() {
+    if (editing === 'name') {
+      if (trial) saveTrialSetting('name', value.trim());
+      else await updateProfile({ name: value.trim() });
+      toast('昵称已保存', 'success');
+    } else if (editing === 'birthday') {
+      const result = await (trial ? saveTrialBirthday : updateBirthdate)(value, original, calendar, originalCalendar);
+      if (result.error) {
+        if (result.refresh) {
+          closeEditor();
+          toast(result.error, 'error');
+          router.refresh();
+        } else setEditError(result.error);
+        return;
+      }
+      setPreview(null);
+      toast('出生日期已保存', 'success');
+    }
+    closeEditor();
+    if (!trial) router.refresh();
   }
   function choosePhoto(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; e.target.value = '';
@@ -40,33 +97,40 @@ export function Settings({ profile, entryCount, version }: { profile: Profile; e
     if (!file) return;
     void run('import', async () => {
       setDataNote('正在核对文件…');
-      let attempted = false;
+      setPreview(null);
       try {
         const data = JSON.parse(await file.text());
-        attempted = true;
-        let added: number;
-        if (data?.format === 'ibetter-presence-v1') {
-          const { importPresence } = await import('@/lib/import-presence');
-          added = (await importPresence(db, data)).inserted;
+        if (trial) {
+          const { previewTrialImport } = await import('@/lib/trial-import');
+          setPreview(await previewTrialImport(data));
         } else {
-          const { restoreJournal } = await import('@/lib/restore-journal');
-          added = await restoreJournal(db, data, profile);
+          const { previewImport } = await import('@/lib/journal-import');
+          setPreview(await previewImport(createClient(), data, profile));
         }
-        setDataNote(`导入完成，新增 ${added} 篇日记。`);
-      } catch (error) { setDataNote(error instanceof SyntaxError ? '文件无法读取，请选择 JSON 备份。' : error instanceof Error ? error.message : '导入失败。'); }
-      finally { if (attempted) await refreshAfterImport().catch(() => router.refresh()); }
+        setDataNote('');
+      } catch (error) { setDataNote(error instanceof SyntaxError ? '文件无法读取，请选择 JSON 备份。' : error instanceof Error ? error.message : '读取失败。'); }
     });
   }
   async function exportFile() {
-    const entries = await getAllEntries();
+    if (trial) {
+      const entries = trialEntries(profile.birthdate);
+      const when = downloadBackup(trialBackup(entries,profile.birthdate));
+      setLastExport(when);
+      saveTrialSetting('last-export',when);
+      setDataNote('已生成备份，共 '+entries.length+' 篇日记。');
+      return;
+    }
+    const db = createClient();
+    const entries = await getAllEntries(profile.birthdate);
     const { id, email, birthdate, name } = profile;
-    const blob = new Blob([JSON.stringify({ profile: { id, email, birthdate, name }, entries })], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `odyssey-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setDataNote(`已生成备份，共 ${entries.length} 篇日记。`);
+    const when = downloadBackup({ profile: { id, email, birthdate, name }, entries });
+    setLastExport(when);
+    const { error } = await db.auth.updateUser({ data: { odyssey_last_export: when } });
+    setDataNote('已生成备份，共 '+entries.length+' 篇日记。'+(error ? '导出日期暂未同步到账号。' : ''));
+
   }
+  const changed = !!value.trim() && (value.trim() !== original || (editing === 'birthday' && calendar !== originalCalendar));
+  const canSave = changed && (editing !== 'birthday' || ((remaining > 0 || value === original) && (calendar !== 'lunar' || !!asLunar(value))));
   const differentPhoto = photo !== profile.avatar;
   return <main className={styles.page}>
     <header className={styles.header}><h1>设置</h1></header>
@@ -78,55 +142,105 @@ export function Settings({ profile, entryCount, version }: { profile: Profile; e
         </div>
         <input type="file" hidden ref={photoFile} aria-label="选择头像图片" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} />
         {differentPhoto && <div className={styles.inline}><button className={styles.primary} disabled={!!busy} onClick={() => run('avatar', async () => {
-          await saveAvatar(photo); router.refresh(); toast('头像已保存', 'success');
+          if (trial) saveTrialSetting('avatar',photo);
+          else { await saveAvatar(photo); router.refresh(); }
+          toast('头像已保存', 'success');
         })}>{busy === 'avatar' ? '保存中…' : '保存头像'}</button><button className={styles.secondary} disabled={!!busy} onClick={() => setPhoto(profile.avatar)}>取消</button></div>}
-        <form className={styles.nameForm} onSubmit={e => { e.preventDefault(); void run('name', async () => {
-          const trimmed = name.trim(); await updateProfile({ name: trimmed }); setName(trimmed); router.refresh(); toast('昵称已保存', 'success');
-        }); }}><label htmlFor="nickname">昵称</label><div className={styles.inline}><input id="nickname" autoComplete="nickname" value={name} onChange={e => setName(e.target.value)} disabled={!!busy} />
-        <button className={styles.secondary} disabled={!!busy || !name.trim() || name.trim() === profile.name}>{busy === 'name' ? '保存中…' : '保存昵称'}</button></div></form>
-        <dl className={styles.facts}><div><dt>出生日期</dt><dd>{profile.birthdate}</dd></div><div><dt>登录邮箱</dt><dd>{profile.email}</dd></div></dl>
+        <dl className={styles.facts}><div><dt>出生日期</dt><dd className="whitespace-pre-line">{hasBirthday ? displayDay(parseISO(profile.birthdate), profile.atlasDisplay, 'yyyy-MM-dd') : '未设置'}</dd></div>{trial ? <div><dt>记录位置</dt><dd>本机浏览器</dd></div> : <div><dt>登录邮箱</dt><dd>{profile.email}</dd></div>}</dl>
+        <div className={styles.inline}>
+          <button ref={nameButton} className={styles.secondary} aria-expanded={editing === 'name'} disabled={!!busy}
+            onClick={() => editing === 'name' ? closeEditor() : edit('name')}>修改昵称</button>
+          <button ref={birthdayButton} className={styles.secondary} aria-expanded={editing === 'birthday'} disabled={!!busy}
+            onClick={() => editing === 'birthday' ? closeEditor() : edit('birthday')}>{hasBirthday ? '修改出生日期' : '设置出生日期'}</button>
+        </div>
+        {editing && <form key={editing} className={styles.editor} onSubmit={e => {
+          e.preventDefault();
+          if (canSave) void run('profile', saveField);
+        }} onKeyDown={e => { if (e.key === 'Escape' && !busy) closeEditor(); }}>
+          {editing === 'birthday' && !hasBirthday && <p>首次设置不占修改次数。</p>}
+          {editing === 'birthday' && <p id="birthday-quota">{remaining > 0
+            ? `每年可修改 2 次，今年还可修改 ${remaining} 次。仅切换历法不占次数。`
+            : '今年的两次修改机会已用完，明年 1 月 1 日可再修改。'}</p>}
+          {editing === 'birthday' ? <BirthdayField label="新的出生日期" value={value} today={today} calendar={calendar}
+            locked={remaining === 0} busy={!!busy} onCalendar={setCalendar}
+            onChange={v => { setValue(v); setEditError(''); }} /> :
+            <><label htmlFor="profile-value">新昵称</label>
+              <input id="profile-value" autoFocus type="text" autoComplete="nickname" required value={value} disabled={!!busy}
+                onChange={e => { setValue(e.target.value); setEditError(''); }} /></>}
+          {editError && <p role="alert">{editError}</p>}
+          <div className={styles.inline}>{(remaining > 0 || editing === 'name' || changed) &&
+            <button className={styles.primary} disabled={!!busy || !canSave}>
+              {busy === 'profile' ? '保存中…' : '保存'}</button>}
+            <button type="button" className={styles.secondary} disabled={!!busy} onClick={closeEditor}>
+              {editing === 'birthday' && remaining === 0 ? '收起' : '取消'}</button>
+          </div>
+        </form>}
       </div>
     </section>
     <section className={styles.section} aria-labelledby="data-title"><h2 id="data-title">日记数据</h2><div className={styles.panel}>
       <div className={styles.dataTitle}><h3>日记备份</h3>{entryCount !== null && <span>{entryCount.toLocaleString('zh-CN')} 篇日记</span>}</div>
-      <p>导出正文、摘要和标签。可导入 Odyssey 备份或 iBetter「存在」文件。</p>
+      <p className="whitespace-pre-line">{backupDate(lastExport, profile.atlasDisplay)}</p>
+      {trial && <p>清除浏览器数据会移除本地日记。导出的备份可在这里恢复，也可在登录后导入。</p>}
+      <p>支持导出正文、摘要和标签，导入 Odyssey 备份或其他支持文件。</p>
       <div className={styles.inline}><button className={styles.secondary} disabled={!!busy} onClick={() => run('export', exportFile)}>{busy === 'export' ? '导出中…' : '导出备份'}</button>
-      <button className={styles.secondary} disabled={!!busy} onClick={() => backupFile.current?.click()}>{busy === 'import' ? '导入中…' : '导入文件'}</button></div>
+      <button className={styles.secondary} disabled={!!busy} onClick={() => backupFile.current?.click()}>{busy === 'import' ? '核对中…' : '导入文件'}</button></div>
       <input ref={backupFile} hidden type="file" aria-label="选择日记备份" accept=".json,application/json" onChange={importFile} />
+      {preview && <div className={styles.preview}><h3>导入预览</h3>
+        <p role="status">将新增 {preview.rows.length} 篇，跳过 {preview.total - preview.rows.length} 篇重复记录。</p>
+        <div className={styles.inline}>{preview.rows.length > 0 && <button className={styles.primary} disabled={!!busy} onClick={()=>run('confirm',async()=>{
+          try {
+            const added = trial
+              ? await (await import('@/lib/trial-import')).confirmTrialImport(preview)
+              : await (await import('@/lib/journal-import')).confirmImport(createClient(),preview);
+            setDataNote('已新增 '+added+' 篇，跳过 '+(preview.total-added)+' 篇重复记录。');
+          } finally { setPreview(null); if (!trial) await refreshAfterImport().catch(()=>router.refresh()); }
+        })}>{busy==='confirm'?'正在导入…':'确认导入'}</button>}
+        <button className={styles.secondary} disabled={!!busy} onClick={()=>setPreview(null)}>{preview.rows.length?'取消':'完成'}</button></div></div>}
       <p role="status">{dataNote}</p>
     </div></section>
-    <section id="ai" className={styles.section} aria-labelledby="ai-title"><h2 id="ai-title">AI 对话</h2><div className={styles.panel}><KeySettings /></div></section>
+    <AtlasDateSettings display={profile.atlasDisplay} onLocalSave={trial ? mode=>saveTrialSetting('atlas-display',mode) : undefined} />
+    <section id="ai" className={styles.section} aria-labelledby="ai-title"><h2 id="ai-title">接入智能</h2><div className={styles.panel}><KeySettings trial={trial} /></div></section>
     <Recommend />
-    <footer className={styles.footer}><Link href="/settings/versions" aria-label={`查看版本更新记录，当前 v${version}`}>奥德赛 · v{version}</Link><button disabled={!!busy} onClick={() => run('logout', async () => {
-      const { error } = await db.auth.signOut({ scope: 'local' });
+    <footer className={styles.footer}><Link href={trial ? "/trial/settings/versions" : "/settings/versions"} aria-label={`查看版本更新记录，当前 v${version}`}>奥德赛 · v{version}</Link>{trial ? <Link href="/" prefetch={false}>返回登录</Link> : <button disabled={!!busy} onClick={() => run('logout', async () => {
+      const { error } = await createClient().auth.signOut({ scope: 'local' });
       if (error) throw Error('退出失败，请重试。');
       localStorage.removeItem('odyssey_api_key'); window.location.replace('/');
-    })}>{busy === 'logout' ? '正在退出…' : '退出登录'}</button></footer>
+    })}>{busy === 'logout' ? '正在退出…' : '退出登录'}</button>}</footer>
   </main>;
 }
 
-function KeySettings() {
+function KeySettings({trial}: {trial:boolean}) {
+  const keyName = journalKeyName(trial);
   const { toast } = useToast();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
-  const stored = useSyncExternalStore(subscribeKey, () => Boolean(localStorage.getItem('odyssey_api_key')), () => null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const stored = useSyncExternalStore(subscribeKey, () => !!readJournalKey(trial), () => null);
+  function close() {
+    setDraft('');
+    setEditing(false);
+    requestAnimationFrame(() => trigger.current?.focus());
+  }
   function save(key: string) {
     try {
-      if (key) localStorage.setItem('odyssey_api_key', key); else localStorage.removeItem('odyssey_api_key');
-      window.dispatchEvent(new Event('odyssey-key')); setDraft(''); setEditing(false); toast(key ? '密钥已保存' : '密钥已移除', 'success');
+      if (key) localStorage.setItem(keyName, key); else localStorage.removeItem(keyName);
+      window.dispatchEvent(new Event('odyssey-key')); close(); toast(key ? '密钥已保存' : '密钥已移除', 'success');
     } catch { toast('浏览器无法保存密钥。', 'error'); }
   }
-  return <div><h3>DeepSeek 密钥</h3><p>密钥仅保存在当前浏览器。写日记无需连接 AI。</p>
-    {stored === true && !editing ? <div className={styles.inline}><span className={styles.keyState}>已保存密钥</span>
-      <button className={styles.secondary} onClick={() => setEditing(true)}>更换</button><button onClick={() => save('')}>移除密钥</button></div> :
-      stored !== null && <form className={styles.inline} onSubmit={e => { e.preventDefault(); if (draft.trim()) save(draft.trim()); }}>
-        <input aria-label="DeepSeek 密钥" type="password" autoComplete="off" placeholder="输入密钥 sk-…" value={draft} onChange={e => setDraft(e.target.value)} />
-        <button className={styles.secondary} disabled={!draft.trim()}>保存密钥</button>{editing && <button type="button" onClick={() => { setDraft(''); setEditing(false); }}>取消</button>}
-      </form>}</div>;
-}
-
-function subscribeKey(update: () => void) {
-  window.addEventListener('storage', update);
-  window.addEventListener('odyssey-key', update);
-  return () => { window.removeEventListener('storage', update); window.removeEventListener('odyssey-key', update); };
+  return <div><h3>DeepSeek 密钥</h3><p>密钥仅保存在本地，可拓展支持AI功能。</p>{trial && <p>使用智能对话或生成思考时，本条内容会发送给 DeepSeek。</p>}
+    <div className={styles.inline}>
+      <button ref={trigger} className={styles.secondary} aria-expanded={editing} disabled={stored === null}
+        onClick={() => editing ? close() : setEditing(true)}>{stored ? '更换密钥' : '设置密钥'}</button>
+      {stored && <span className={styles.keyState}>已设置</span>}
+    </div>
+    {editing && <form className={styles.editor} onSubmit={e => { e.preventDefault(); if (draft.trim()) save(draft.trim()); }}
+      onKeyDown={e => { if (e.key === 'Escape') close(); }}>
+      <label htmlFor="deepseek-key">{stored ? '新密钥' : 'DeepSeek 密钥'}</label>
+      <input id="deepseek-key" autoFocus type="password" autoComplete="off" spellCheck={false}
+        value={draft} onChange={e => setDraft(e.target.value)} />
+      <div className={styles.inline}><button className={styles.primary} disabled={!draft.trim()}>保存</button>
+        <button type="button" className={styles.secondary} onClick={close}>取消</button>
+        {stored && <button type="button" onClick={() => save('')}>移除密钥</button>}
+      </div>
+    </form>}</div>;
 }

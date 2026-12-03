@@ -19,9 +19,14 @@
 .panel > .secondary { min-height: 42px; font-size: 14px; }
 .shareLink { display: block; margin-top: 10px; color: var(--muted); font-size: 14px; }
 .shareLink .inline { margin-top: 5px; }
-.nameForm { margin-top: 18px; }
-.nameForm label, .facts dt { color: var(--muted); font-size: 13px; }
-.nameForm .inline { margin-top: 6px; }
+.facts dt { color: var(--muted); font-size: 13px; }
+.editor { width: min(100%, 22rem); margin-top: 16px; padding-inline-start: 14px; border-inline-start: 2px solid var(--line); }
+.editor label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+.editor input { display: block; width: 100%; min-width: 0; min-height: 42px; padding: 6px 10px; border: 1px solid #b5c3bd; border-radius: 5px; background: #fffef9; color: var(--ink); font-size: 16px; }
+.editor input[type=date] { max-width: 12rem; }
+.editor .inline { margin-top: 9px; }
+.editor p { margin: 0 0 9px; font-size: 13px; }
+.editor p[role=alert] { margin: 7px 0; color: #924a40; }
 .inline input { flex: 1 1 120px; min-width: 0; height: 43px; background: #fffef9; border: 1px solid #b5c3bd; padding: 0 12px; border-radius: 5px; font-size: 16px; }
 .primary, .secondary { color: var(--ink); padding: 8px 15px; border: 1px solid #abbcb5; border-radius: 5px; background: #fcfbf6; }
 .primary { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -43,3 +48,9 @@
 .release { padding: 20px 0; border-bottom: 1px solid var(--line); }
 .release h2 { font: 600 22px/1.5 var(--display); }
 .release p { color: var(--muted); line-height: 1.85; margin-top: 5px; }
+.preview { margin-top: 14px; border-inline-start: 3px solid #69928a; padding: 7px 13px 11px; background: #eef1ea; }
+.dateControl, .dateChoices { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.dateControl > span { color: var(--muted); font-size: 13px; }
+.dateControl button, .dateChoices button { min-height: 40px; font-size: 14px; }
+.dateChoices { margin-top: 12px; }
+.dateChoices button[aria-pressed=true] { color: var(--paper); background: var(--ink); border-color: var(--ink); }

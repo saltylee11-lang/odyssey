@@ -1,5 +1,6 @@
 -- Full Supabase SQL migration
--- Run ALL of this in Supabase SQL Editor
+-- For a fresh database, run this base schema, then apply SQL files in
+-- supabase/migrations in filename order.
 
 -- 1. Create all tables
 

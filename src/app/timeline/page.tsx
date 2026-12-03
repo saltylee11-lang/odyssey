@@ -1,3 +1,4 @@
+import { journalDayOffset } from "@/lib/birthdate";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getProfile } from "@/actions/profile";
@@ -8,7 +9,7 @@ import styles from "./timeline.module.css";
 async function Reader() {
   const profile = await getProfile();
   if (!profile) redirect("/");
-  return <TimelineReader scope={{ owner: profile.id, birthday: profile.birthdate, revision: crypto.randomUUID() }} />;
+  return <TimelineReader scope={{ owner: profile.id, birthday: profile.birthdate, display: profile.atlasDisplay, birthdayCalendar: profile.birthdayCalendar, firstDay: profile.firstDay, offset: journalDayOffset(profile.birthdate, profile.journalOrigin), revision: crypto.randomUUID() }} />;
 }
 
 export default function TimelinePage() {

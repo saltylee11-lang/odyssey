@@ -2,7 +2,10 @@
 
 import { getReader, getSupabaseServer } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { daysAlive } from "./profile";
+import { momentTags, type Moment } from "@/lib/moments";
+import { differenceInCalendarDays, parseISO } from "date-fns";
+import { journalDayOffset } from "@/lib/birthdate";
+import { daysAlive, getProfile } from "./profile";
 
 async function getUserId() {
   const supabase = await getSupabaseServer();
@@ -11,9 +14,16 @@ async function getUserId() {
   return user.id;
 }
 
+
+async function journalDates() {
+  const profile = await getProfile();
+  if (!profile) throw new Error("未登录");
+  return { userId: profile.id, display: profile.atlasDisplay, birthdate: profile.birthdate, origin: profile.journalOrigin, offset: journalDayOffset(profile.birthdate, profile.journalOrigin) };
+}
+
 export async function createEntry(content: string, tags: string[], birthdate: string, dayNumberOverride?: number) {
-  const userId = await getUserId();
-  const dayNumber = dayNumberOverride ?? await daysAlive(birthdate);
+  const { userId, origin } = await journalDates();
+  const dayNumber = (dayNumberOverride ?? await daysAlive(birthdate)) + journalDayOffset(birthdate, origin);
   const supabase = await getSupabaseServer();
   const { data, error } = await supabase
     .from("journal_entries")
@@ -44,8 +54,8 @@ export async function createEntryWithAI(
   dayNumberOverride?: number,
   transcript?: { role: string; content: string }[]
 ) {
-  const userId = await getUserId();
-  const dayNumber = dayNumberOverride ?? await daysAlive(birthdate);
+  const { userId, origin } = await journalDates();
+  const dayNumber = (dayNumberOverride ?? await daysAlive(birthdate)) + journalDayOffset(birthdate, origin);
   const supabase = await getSupabaseServer();
   const { data: entry, error } = await supabase
     .from("journal_entries")
@@ -102,11 +112,18 @@ export async function appendChatTurn(entryId: string, question: string, answer: 
   revalidatePath(`/journal/${entryId}`);
 }
 
-export async function updateEntryContent(entryId: string, content: string) {
+export async function updateEntryContent(entryId: string, content: string, moment?: Moment | null) {
   if (typeof content !== "string" || !content.trim()) throw new Error("请写下正文再保存。");
   const userId = await getUserId();
   const db = await getSupabaseServer();
-  const { error } = await db.from("journal_entries").update({ content })
+  const patch: { content: string; tags?: string[] } = { content };
+  if (moment !== undefined) {
+    if (moment !== null && moment !== "gold" && moment !== "blue") throw Error("无效的时刻标记。");
+    const { data, error } = await db.from("journal_entries").select("tags").eq("id",entryId).eq("user_id",userId).single();
+    if (error || !data) throw Error("日记暂时无法读取。");
+    patch.tags = momentTags(moment ?? undefined,data.tags ?? []);
+  }
+  const { error } = await db.from("journal_entries").update(patch)
     .eq("id", entryId).eq("user_id", userId).select("id").single();
   if (error) throw new Error("正文未能保存，请再试一次。");
   revalidatePath(`/journal/${entryId}`);
@@ -140,21 +157,23 @@ export async function refreshAfterImport() {
 }
 
 export async function getEntries(limit = 20, offset = 0) {
-  const { db, user } = await getReader();
-  if (!user) throw new Error("未登录");
+  const [{ db }, { userId, offset: dayOffset, birthdate }] = await Promise.all([getReader(), journalDates()]);
   const { data, error } = await db
     .from("journal_entries")
     .select("*")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);
 
   if (error) throw new Error(error.message);
-  return (data ?? []).map(mapEntry);
+  return (data ?? []).map(row => mapEntry(row, dayOffset, birthdate));
 }
 
-export async function getAllEntries() {
-  const userId = await getUserId();
+export async function getAllEntries(backupBirthdate?: string) {
+  const dates = await journalDates();
+  const userId = dates.userId;
+  const birthdate = backupBirthdate ?? dates.birthdate;
+  const dayOffset = journalDayOffset(birthdate, dates.origin);
   const db = await getSupabaseServer();
   const entries: ReturnType<typeof mapEntry>[] = [];
   let cursor: string | undefined;
@@ -163,7 +182,7 @@ export async function getAllEntries() {
     if (cursor) query = query.gt("id", cursor);
     const { data, error } = await query;
     if (error) throw new Error(error.message);
-    entries.push(...data.map(mapEntry));
+    entries.push(...data.map(row => mapEntry(row, dayOffset, birthdate)));
     if (data.length < 500) break;
     cursor = data[data.length - 1].id;
   }
@@ -171,7 +190,7 @@ export async function getAllEntries() {
 }
 
 export async function getEntry(id: string) {
-  const userId = await getUserId();
+  const { userId, offset: dayOffset, birthdate } = await journalDates();
   const supabase = await getSupabaseServer();
   const { data, error } = await supabase
     .from("journal_entries")
@@ -181,11 +200,11 @@ export async function getEntry(id: string) {
     .single();
 
   if (error) return null;
-  return mapEntry(data);
+  return mapEntry(data, dayOffset, birthdate);
 }
 
 export async function getEntryWithMessages(id: string) {
-  const userId = await getUserId();
+  const { userId, offset: dayOffset, birthdate, display } = await journalDates();
   const supabase = await getSupabaseServer();
   const { data: entry, error } = await supabase
     .from("journal_entries")
@@ -204,7 +223,7 @@ export async function getEntryWithMessages(id: string) {
     .order("sequence", { ascending: true });
 
   if (messageError) throw new Error("无法读取对话");
-  return { ...mapEntry(entry), messages: messages ?? [] };
+  return { ...mapEntry(entry, dayOffset, birthdate), birthdate, display, messages: messages ?? [] };
 }
 
 export async function deleteEntry(id: string) {
@@ -232,7 +251,7 @@ export async function searchEntries(query: string, tags: string[] = []) {
       (!tags.length || tags.some(tag => entry.tags.includes(tag)))
     ).slice(0, 20);
   }
-  const userId = await getUserId();
+  const { userId, offset: dayOffset, birthdate } = await journalDates();
   const supabase = await getSupabaseServer();
 
   let q = supabase
@@ -254,18 +273,18 @@ export async function searchEntries(query: string, tags: string[] = []) {
   const { data, error } = await q;
 
   if (error) throw new Error(error.message);
-  return (data ?? []).map(mapEntry);
+  return (data ?? []).map(row => mapEntry(row, dayOffset, birthdate));
 }
 
 // Map snake_case DB columns to camelCase for the frontend
-function mapEntry(row: any) {
+function mapEntry(row: { id: string; user_id: string; content: string; summary: string; tags: string[] | null; day_number: number | null; created_at: string }, offset: number, birthdate: string) {
   return {
     id: row.id,
     userId: row.user_id,
     content: row.content,
     summary: row.summary,
     tags: row.tags ?? [],
-    dayNumber: row.day_number,
+    dayNumber: row.day_number == null ? differenceInCalendarDays(new Date(row.created_at), parseISO(birthdate)) + 1 : row.day_number - offset,
     createdAt: row.created_at,
   };
 }

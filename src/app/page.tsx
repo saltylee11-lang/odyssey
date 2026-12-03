@@ -4,6 +4,9 @@ import { useState, useRef, useEffect, FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/auth/client";
 import Image from "next/image";
+import { shanghaiDate } from "@/lib/birthdate";
+import { BirthdayField } from "@/components/BirthdayField";
+import type { BirthdayCalendar } from "@/lib/calendar/lunar";
 import { ArrowUpRight } from "@/components/ui/ArrowUpRight";
 
 
@@ -23,6 +26,7 @@ export default function Home() {
   const [name, setName] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPassword, setRegPassword] = useState("");
+  const [birthdayCalendar, setBirthdayCalendar] = useState<BirthdayCalendar>("solar");
   const [birthdate, setBirthdate] = useState("");
 
   const [error, setError] = useState("");
@@ -77,8 +81,8 @@ export default function Home() {
     }
 
     const birth = new Date(birthdate);
-    if (isNaN(birth.getTime()) || birth > new Date()) {
-      setError(birth > new Date() ? "出生日期不能是未来" : "出生日期无效");
+    if (isNaN(birth.getTime()) || birthdate > shanghaiDate()) {
+      setError(birthdate > shanghaiDate() ? "出生日期不能是未来" : "出生日期无效");
       return;
     }
 
@@ -88,7 +92,7 @@ export default function Home() {
       email: regEmail,
       password: regPassword,
       options: {
-        data: { name: name.trim(), birthdate },
+        data: { name: name.trim(), birthdate, birthday_calendar: birthdayCalendar },
       },
     });
 
@@ -129,8 +133,7 @@ export default function Home() {
   }
 
   const registering = mode === "register";
-  const today = new Date();
-  const latestBirthday = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  const latestBirthday = shanghaiDate();
 
   return (
     <main className="night-sea">
@@ -144,8 +147,8 @@ export default function Home() {
         <button className="dialog-close" type="button" aria-label="关闭登录窗口" onClick={() => dialog.current?.close()}>×</button>
         <section className="auth-panel">
           <div className="auth-form-wrap">
-            <h2 id="auth-title">{registering ? "写下第一页" : "翻开你的日记"}</h2>
-            <p className="auth-intro">{registering ? "从今天起，把你的所思所想留在这里。" : "记下此刻的想法，也可以和 AI 再聊深一点。"}</p>
+            <h2 id="auth-title">{registering ? "写下第一页" : "翻开航海日志"}</h2>
+            <p className="auth-intro">{registering ? "从今天起，把你的所思所想留在这里。" : "今日无风无浪，我们继续起航。"}</p>
             <div className="auth-switch" aria-label="账户操作">
               {(["login", "register"] as const).map((tab) => (
                 <button key={tab} type="button" disabled={loading} aria-pressed={mode === tab} onClick={() => {
@@ -164,11 +167,12 @@ export default function Home() {
                 onChange={(e) => (registering ? setRegEmail : setEmail)(e.target.value)} required /></label>
               <label>密码<input type="password" autoComplete={registering ? "new-password" : "current-password"} placeholder={registering ? "至少 6 位" : "输入你的密码"} minLength={registering ? 6 : undefined}
                 value={registering ? regPassword : password} onChange={(e) => (registering ? setRegPassword : setPassword)(e.target.value)} required /></label>
-              {registering && <label>出生日期<input type="date" autoComplete="bday" max={latestBirthday} value={birthdate}
-                onChange={(e) => setBirthdate(e.target.value)} required /><small>用来计算今天是你人生中的第几天。</small></label>}
+              {registering && <div><BirthdayField value={birthdate} today={latestBirthday} calendar={birthdayCalendar}
+                busy={loading} onCalendar={setBirthdayCalendar} onChange={setBirthdate} /></div>}
               {error && <p className="form-error" role="alert">{error === "Invalid login credentials" ? "邮箱或密码不正确，请再试一次。" : error}</p>}
               <button type="submit" disabled={loading} className="ink-button">{loading ? "连接中…" : registering ? "创建日记本" : "登录日记本"}<span aria-hidden="true">→</span></button>
             </form>
+            <div className="trial-invite"><a href="/trial/dashboard">本地试用 <span aria-hidden="true">→</span></a><small>免注册，记录保存在本地。</small></div>
           </div>
         </section>
       </dialog>

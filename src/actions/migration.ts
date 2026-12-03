@@ -26,7 +26,7 @@ export async function importLocalData(localUser: LocalUser, localEntries: LocalE
   // Upsert profile birthdate
   const { data: existingProfile } = await supabase
     .from("profiles")
-    .select("birthdate")
+    .select("*")
     .eq("id", user.id)
     .single();
 
@@ -39,7 +39,7 @@ export async function importLocalData(localUser: LocalUser, localEntries: LocalE
 
   let imported = 0;
   for (const entry of localEntries) {
-    const birthDate = localUser.birthdate;
+    const birthDate = existingProfile?.journal_origin ?? existingProfile?.birthdate ?? localUser.birthdate;
     const entryDate = new Date(entry.timestamp);
     const birth = new Date(birthDate);
     const dayNumber = Math.floor((entryDate.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24)) + 1;

@@ -1,5 +1,7 @@
 import { use, useId, useState } from 'react';
 import { addDays, addMonths, differenceInCalendarDays, differenceInCalendarMonths, format, isValid, parseISO } from 'date-fns';
+import { calendarLabel } from '@/lib/calendar/display';
+import type { DateDisplay } from '@/lib/calendar/lunar';
 import { useLocalDay } from '@/hooks/useLocalDay';
 import styles from './atlas.module.css';
 
@@ -30,7 +32,7 @@ function CalendarGrid({ total, columns, elapsed, className }: { total: number; c
   </svg>;
 }
 
-export function SeaCalendar({ birthday }: { birthday: Promise<string | null> }) {
+export function SeaCalendar({ birthday, display }: { display: DateDisplay; birthday: Promise<string | null> }) {
   const date = use(birthday);
   const [scale, setScale] = useState<Scale>('weeks');
   const day = useLocalDay();
@@ -55,7 +57,7 @@ export function SeaCalendar({ birthday }: { birthday: Promise<string | null> }) 
       <button key={key} type="button" aria-pressed={key === scale} onClick={() => setScale(key)}>{scales[key].label}</button>
     )}</div>
     <div className={styles.chart}>
-      <div className={styles.readout} aria-live="polite"><p>第 <strong>{position}</strong> {unit === '月' ? '个月' : unit}</p><span>{range}</span></div>
+      <div className={styles.readout} aria-live="polite"><p>第 <strong>{position}</strong> {unit === '月' ? '个月' : unit}</p><span>{calendarLabel(start, end, display, range)}</span></div>
       <div role="img" aria-label={`${label}，每格一${unit === '月' ? '个月' : unit}，已走过 ${Math.min(total, elapsed)} 格${elapsed < total ? `，当前第 ${position} 格` : '，已走完整张图'}`}>
         <CalendarGrid total={total} elapsed={elapsed} columns={wide} className={styles.wideGrid} />
         <CalendarGrid total={total} elapsed={elapsed} columns={narrow} className={styles.narrowGrid} />

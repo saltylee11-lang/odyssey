@@ -56,6 +56,8 @@
 .legend span:nth-child(2)::before { background: var(--present); border-radius: 50%; }
 .legend span:nth-child(3)::before { background: var(--future); }
 .cloud {
+  overflow: clip;
+  overflow-clip-margin: 4px;
   container-type: inline-size;
   position: relative;
   isolation: isolate;
@@ -116,3 +118,27 @@
   .scale button { min-width: 63px; }
   .chart { margin-top: 10px; }
 }
+.stats { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 20px; }
+.statsHeader, .statsRange, .statsNumbers, .graphAxis { display:flex; align-items:center; gap:12px; }
+.statsHeader { justify-content:space-between; }
+.statsHeader h3 { font:600 22px/1.5 var(--display); }
+.periods { display:flex; gap:2px; padding:3px; border:1px solid var(--line); border-radius:8px; }
+.periods button { padding:5px 12px; font-size:13px; border-radius:5px; }
+.periods button[aria-pressed=true] { background:var(--ink); color:var(--paper); }
+.statsRange { justify-content:center; font-size:14px; color:var(--muted); margin:12px 0; }
+.statsRange button { min-width:32px; min-height:34px; }
+.statsRange button:disabled { opacity:.3; }
+.statsNumbers { align-items:baseline; justify-content:space-between; font-size:13px; color:var(--muted); }
+.statsNumbers strong { font: 36px/1.2 Georgia, serif; color:var(--ink); margin-left:4px; }
+.graph { margin-top:9px; touch-action:pan-y; }
+.graph svg { width:100%; height:140px; display:block; }
+.graphAxis { justify-content:space-between; color:var(--muted); font-size:12px; }
+.graphNote { min-height:20px; margin-top:8px; color:var(--muted); font-size:12px; text-align:right; }
+.readout > span, .statsRange > span, .graphAxis span, .results time, .graphNote { white-space: pre-line; }
+.readout { flex-wrap: wrap; row-gap: 3px; }
+.statsRange > span { text-align: center; }
+.statsRange > button { flex-shrink: 0; }
+.graphAxis { align-items: flex-start; }
+.graphAxis span { min-width: 0; max-width: 33%; }
+.graphAxis span:nth-child(2) { text-align: center; }
+.graphAxis span:last-child { text-align: end; }

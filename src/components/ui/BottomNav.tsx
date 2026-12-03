@@ -10,12 +10,14 @@ const items = [
 ];
 
 export function BottomNav() {
-  const path = usePathname();
+  const pathname = usePathname();
+  const base = pathname.startsWith("/trial/") ? "/trial" : "";
+  const path = base ? pathname.slice(base.length) : pathname;
   if (path === "/") return null;
   return <header className="app-bar">
-    <Link href="/dashboard" className="nav-brand" aria-label="奥德赛首页"><Brand /></Link>
+    <Link href={base+"/dashboard"} className="nav-brand" aria-label="奥德赛首页"><Brand /></Link>
     <nav aria-label="日记本导航">{items.map(([href, label]) => (
-      <Link key={href} href={href} prefetch={href === "/dashboard" || href === "/timeline" ? true : href === "/search" ? false : undefined} aria-current={path === href ? "page" : path.startsWith(href + "/") ? "location" : undefined}>{label}</Link>
+      <Link key={href} href={base+href} prefetch={href === "/dashboard" || href === "/timeline" ? true : href === "/search" ? false : undefined} aria-current={path === href ? "page" : path.startsWith(href + "/") ? "location" : undefined}>{label}</Link>
     ))}</nav>
   </header>;
 }

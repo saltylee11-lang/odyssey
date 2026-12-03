@@ -13,11 +13,11 @@ const schedule: Record<string, string> = holidayDates;
 type Kind = 'birthday' | 'work' | 'off' | 'festival' | 'term';
 export type CalendarNote = { kind: Kind; label: string };
 
-export function notesForDate(date: Date, birth: Date): CalendarNote[] {
+export function notesForDate(date: Date, birth?: Date, calendar: 'solar' | 'lunar' = 'solar'): CalendarNote[] {
   const year = date.getFullYear();
   const md = (date.getMonth() + 1) * 100 + date.getDate();
   const notes: CalendarNote[] = [];
-  const wish = birthdayGreeting(date, birth);
+  const wish = birth && birthdayGreeting(date, birth, calendar);
   if (wish) notes.push({ kind: 'birthday', label: wish });
 
   const dates = annual[year];

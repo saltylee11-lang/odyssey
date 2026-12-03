@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Suspense, use, useEffect, useRef, useState } from 'react';
+import { displayDay } from '@/lib/calendar/display';
+import type { DateDisplay } from '@/lib/calendar/lunar';
 import { format } from 'date-fns';
 import { searchEntries } from '@/actions/journal';
 import { PackedCloud } from './PackedCloud';
@@ -10,7 +12,10 @@ import { SeaCalendar } from './SeaCalendar';
 import type { CloudWord } from './words';
 import styles from './atlas.module.css';
 
-type Cloud = { count: number; words: CloudWord[] } | null;
+import { WritingStats } from './WritingStats';
+import type { TrialEntry } from '@/lib/trial-journal';
+
+type Cloud = { count: number; words: CloudWord[]; days: Record<string,number> } | null;
 type Result = { id: string; summary: string; content: string; createdAt: string };
 
 function Snippet({ content, term }: { content: string; term: string }) {
@@ -20,37 +25,43 @@ function Snippet({ content, term }: { content: string; term: string }) {
   return <>{start > 0 && '…'}{content.slice(start, found)}<mark>{content.slice(found, end)}</mark>{content.slice(end, end + 80)}{end + 80 < content.length && '…'}</>;
 }
 
-function SearchResults({ term }: { term: string }) {
+function SearchResults({ term, entries, display }: { display: DateDisplay; term: string; entries?: TrialEntry[] }) {
   const [results, setResults] = useState<Result[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
-      searchEntries(term).then(rows => { if (active) setResults(rows); }).catch(() => { if (active) setFailed(true); });
+      const result = entries ? Promise.resolve(entries.filter(e=>(e.content+' '+e.summary).toLowerCase().includes(term.toLowerCase())).slice(0,20)) : searchEntries(term);
+      result.then(rows => { if (active) setResults(rows); }).catch(() => { if (active) setFailed(true); });
     }, 240);
     return () => { active = false; clearTimeout(timer); };
-  }, [term, attempt]);
+  }, [term, attempt, entries]);
   if (failed) return <p className={styles.note} role="status">暂时无法搜索。<button className={styles.textButton} onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>重试</button></p>;
   if (!results) return <p className={styles.note} role="status">正在翻找日记…</p>;
   if (!results.length) return <p className={styles.note} role="status">没有找到「{term}」，可以试试人名、地点或别的词。</p>;
   return <div className={styles.results}><p className={styles.resultCount} role="status">{results.length === 20 ? '显示最近 20 篇' : `找到 ${results.length} 篇日记`}</p><ul>{results.map(entry =>
-    <li key={entry.id}><Link href={`/journal/${entry.id}`}><time dateTime={entry.createdAt}>{format(new Date(entry.createdAt), 'yyyy.MM.dd HH:mm')}</time>
+    <li key={entry.id}><Link href={`${entries ? '/trial' : ''}/journal/${entry.id}`}><time dateTime={entry.createdAt}>{displayDay(new Date(entry.createdAt), display, 'yyyy.MM.dd', format(new Date(entry.createdAt), 'HH:mm'))}</time>
       {entry.summary && <strong><Snippet content={entry.summary} term={term} /></strong>}<p><Snippet content={entry.content} term={term} /></p></Link></li>
   )}</ul></div>;
 }
 
-function WordCloud({ cloud, select }: { cloud: Promise<Cloud>; select: (word: string) => void }) {
+function WordCloud({ cloud, select, base }: { base: string; cloud: Promise<Cloud>; select: (word: string) => void }) {
   const result = use(cloud);
   const router = useRouter();
   if (!result) return <p className={styles.note}>暂时无法读取日记。<button className={styles.textButton} onClick={() => router.refresh()}>重新读取</button></p>;
-  if (!result.count) return <p className={styles.note}>写下第一篇日记，云图就有了起点。<Link className={styles.textButton} href="/journal/new">去写日记</Link></p>;
+  if (!result.count) return <p className={styles.note}>写下第一篇日记，云图就有了起点。<Link className={styles.textButton} href={base+"/journal/new"}>去写日记</Link></p>;
   if (!result.words.length) return <p className={styles.note}>已读过 {result.count} 篇日记。一个词出现两次，就有机会在这里浮现。</p>;
   return <><p className={styles.cloudCaption}>来自 {result.count.toLocaleString('zh-CN')} 篇日记 · 点一个词，翻回原文</p>
     <PackedCloud words={result.words} select={select} /></>;
 }
 
-export function Atlas({ birthday, cloud }: { birthday: Promise<string | null>; cloud: Promise<Cloud> }) {
+function StatsFromCloud({ cloud, display }: { display: DateDisplay; cloud: Promise<Cloud> }) {
+  const result = use(cloud);
+  return result ? <WritingStats display={display} days={result.days} /> : null;
+}
+
+export function Atlas({ birthday, cloud, trialEntries, display, hasBirthday }: { hasBirthday?: boolean; display: DateDisplay; trialEntries?: TrialEntry[]; birthday: Promise<string | null>; cloud: Promise<Cloud> }) {
   const [query, setQuery] = useState('');
   const term = query.trim();
   const searchHeading = useRef<HTMLHeadingElement>(null);
@@ -66,13 +77,13 @@ export function Atlas({ birthday, cloud }: { birthday: Promise<string | null>; c
       <h2 id="compass" ref={searchHeading} tabIndex={-1}>指南针</h2>
       <div className={styles.searchBox} role="search"><span className={styles.searchIcon} aria-hidden="true" /><input ref={input} type="search" aria-label="搜索日记" placeholder="搜索日记里的词句…" value={query} onChange={event => setQuery(event.target.value)} />
       {query && <button type="button" aria-label="清空搜索" onClick={() => { setQuery(''); input.current?.focus(); }}>×</button>}</div>
-      {term && <SearchResults key={term} term={term} />}
+      {term && <SearchResults display={display} key={term} term={term} entries={trialEntries} />}
     </section>
-    <section aria-labelledby="calendar" className={styles.section}><h2 id="calendar">海历</h2><p className={styles.description}>从出生那天起，把走过的时间涂在格子里。</p>
-      <Suspense fallback={<p className={styles.note}>正在展开海历…</p>}><SeaCalendar birthday={birthday} /></Suspense>
+    <section aria-labelledby="calendar" className={styles.section}><h2 id="calendar">海历</h2><p className={styles.description}>{trialEntries && !hasBirthday ? '从开始试用那天起，把走过的时间涂在格子里。' : '从出生那天起，把走过的时间涂在格子里。'}</p>
+      <Suspense fallback={<p className={styles.note}>正在展开海历…</p>}><SeaCalendar display={display} birthday={birthday} /></Suspense>
     </section>
     <section aria-labelledby="cloud" className={styles.section}><h2 id="cloud">云图</h2>
-      <Suspense fallback={<p className={styles.note}>正在整理日记里反复出现的词…</p>}><WordCloud cloud={cloud} select={selectWord} /></Suspense>
+      <Suspense fallback={<p className={styles.note}>正在整理日记里反复出现的词…</p>}><WordCloud cloud={cloud} select={selectWord} base={trialEntries ? "/trial" : ""} /><StatsFromCloud display={display} cloud={cloud} /></Suspense>
     </section>
   </main>;
 }

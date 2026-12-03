@@ -8,8 +8,8 @@ export default async function NewJournal({ searchParams }: {
   const [profile, params] = await Promise.all([getProfile(), searchParams]);
   if (!profile) redirect("/");
   const number = Number(params.day);
-  const day = Number.isSafeInteger(number) && number > 0 ? number : null;
+  const day = params.day && Number.isSafeInteger(number) && number >= profile.firstDay ? number : null;
   const guided = params.mode === "guided";
   return <JournalEditor key={`${profile.id}:${day}:${guided}`} owner={profile.id}
-    birthdate={profile.birthdate} day={day} guided={guided} />;
+    birthdate={profile.birthdate} journalOrigin={profile.journalOrigin} day={day} guided={guided} />;
 }
