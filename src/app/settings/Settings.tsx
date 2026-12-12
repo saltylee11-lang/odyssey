@@ -181,7 +181,7 @@ export function Settings({ profile, entryCount, version, trial = false, hasBirth
       <div className={styles.dataTitle}><h3>日记备份</h3>{entryCount !== null && <span>{entryCount.toLocaleString('zh-CN')} 篇日记</span>}</div>
       <p className="whitespace-pre-line">{backupDate(lastExport, profile.atlasDisplay)}</p>
       {trial && <p>记录保存在这个浏览器。注册后，已有日记会自动同步到新账号。</p>}
-      <p>支持导出正文、摘要和标签，导入 Odyssey 备份或其他支持文件。</p>
+      <p>{trial ? "备份包含日记正文、思考、标签和对话。" : "备份包含日记正文、思考和标签，不含对话。"}草稿与庆祝日需另行保留。</p>
       <div className={styles.inline}><button className={styles.secondary} disabled={!!busy} onClick={() => run('export', exportFile)}>{busy === 'export' ? '导出中…' : '导出备份'}</button>
       <button className={styles.secondary} disabled={!!busy} onClick={() => backupFile.current?.click()}>{busy === 'import' ? '核对中…' : '导入文件'}</button></div>
       <input ref={backupFile} hidden type="file" aria-label="选择日记备份" accept=".json,application/json" onChange={importFile} />
@@ -204,7 +204,9 @@ export function Settings({ profile, entryCount, version, trial = false, hasBirth
     <footer className={styles.footer}><Link href={trial ? "/trial/settings/versions" : "/settings/versions"} aria-label={`查看版本更新记录，当前 v${version}`}>奥德赛 · v{version}</Link>{trial ? <Link href="/?trial=register" prefetch={false}>注册并同步日记</Link> : <button disabled={!!busy} onClick={() => run('logout', async () => {
       const { error } = await createClient().auth.signOut({ scope: 'local' });
       if (error) throw Error('退出失败，请重试。');
-      localStorage.removeItem(journalKeyName(false,profile.id)); localStorage.removeItem('odyssey_api_key'); window.location.replace('/');
+      try {
+        localStorage.removeItem(journalKeyName(false,profile.id)); localStorage.removeItem('odyssey_api_key');
+      } finally { window.location.replace('/'); }
     })}>{busy === 'logout' ? '正在退出…' : '退出登录'}</button>}</footer>
   </main>;
 }
@@ -228,7 +230,7 @@ function KeySettings({trial,owner}: {trial:boolean;owner:string}) {
       window.dispatchEvent(new Event('odyssey-key')); close(); toast(key ? '密钥已保存' : '密钥已移除', 'success');
     } catch { toast('浏览器无法保存密钥。', 'error'); }
   }
-  return <div><h3>DeepSeek 密钥</h3><p>密钥仅保存在本地，可拓展支持AI功能。</p>{trial && <p>使用智能对话或生成思考时，本条内容会发送给 DeepSeek。</p>}
+  return <div><h3>DeepSeek 密钥</h3><p>密钥保存在当前浏览器。使用智能对话或生成思考时，相关日记内容和密钥会经本站转发给 DeepSeek。</p>
     <div className={styles.inline}>
       <button ref={trigger} className={styles.secondary} aria-expanded={editing} disabled={stored === null}
         onClick={() => editing ? close() : setEditing(true)}>{stored ? '更换密钥' : '设置密钥'}</button>
