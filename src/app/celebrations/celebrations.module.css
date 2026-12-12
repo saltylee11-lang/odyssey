@@ -1,7 +1,7 @@
 .page { width: min(780px, calc(100% - 40px)); margin: clamp(28px, 5vh, 60px) auto 100px; color: var(--ink); }
 .header, .row, .foot, .actions, .options { display: flex; align-items: center; gap: 12px; }
-.header { justify-content: space-between; border-bottom: 2px solid var(--ink); padding-bottom: 14px; }
-.header h1 { font: 600 clamp(32px, 4vw, 44px)/1.3 var(--display); }
+.header { justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.header h1 { font: var(--heading); letter-spacing: .025em; }
 .page button { min-height: 40px; cursor: pointer; }
 .page button:disabled { opacity: .5; cursor: default; }
 .primary { border: 1px solid var(--ink); background: var(--ink); color: var(--paper); padding: 6px 16px; border-radius: 6px; }
@@ -23,7 +23,7 @@
 .editor { margin: 20px 0; background: #fffcf4; border: 1px solid var(--line); padding: clamp(16px, 3vw, 28px); border-radius: 8px; }
 .editor > fieldset { min-width: 0; display: grid; gap: 14px; margin-top: 12px; border: 0; }
 .editor label, .editor legend { color: var(--muted); font-size: 14px; }
-.editor input:not([type=checkbox]) { display: block; width: min(100%, 27rem); color: var(--ink); margin-top: 5px; min-height: 42px; background: #fffefa; border: 1px solid #b1c0b7; border-radius: 5px; padding: 5px 10px; font-size: 16px; }
+.editor input:not([type=checkbox]) { display: block; width: min(100%, 27rem); color: var(--ink); margin-top: 5px; min-height: 42px; background: #fffefa; border: 1px solid #b1c0b7; border-radius: 8px; padding: 5px 10px; font-size: 16px; }
 .editor input[type=date] { width: min(100%, 14rem); }
 .options, .actions { flex-wrap: wrap; }
 .options label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; color: var(--ink); }
