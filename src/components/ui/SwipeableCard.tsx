@@ -21,13 +21,13 @@ export function SwipeableCard({
   const startX = useRef(0);
   const currentX = useRef(0);
   const dragging = useRef(false);
-  const moved = useRef(false);
+  const [draggingNow, setDraggingNow] = useState(false);
 
   const DELETE_WIDTH = 72;
 
   const onStart = useCallback((clientX: number) => {
     dragging.current = true;
-    moved.current = false;
+    setDraggingNow(true);
     startX.current = clientX - currentX.current;
   }, []);
 
@@ -35,9 +35,6 @@ export function SwipeableCard({
     (clientX: number) => {
       if (!dragging.current) return;
       const diff = clientX - startX.current;
-      if (Math.abs(diff - currentX.current) > 3) {
-        moved.current = true;
-      }
       currentX.current = Math.max(-DELETE_WIDTH, Math.min(0, diff));
       setTranslateX(currentX.current);
     },
@@ -46,6 +43,7 @@ export function SwipeableCard({
 
   const onEnd = useCallback(() => {
     dragging.current = false;
+    setDraggingNow(false);
     if (currentX.current < -DELETE_WIDTH / 2) {
       currentX.current = -DELETE_WIDTH;
     } else {
@@ -73,7 +71,7 @@ export function SwipeableCard({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl">
+    <div className="relative overflow-hidden rounded-2xl" onKeyDown={e => { if (e.key === "Escape") handleDismiss(); }}>
       {/* Delete button behind the card */}
       <div className="absolute inset-y-0 right-0 flex items-stretch">
         <button
@@ -98,12 +96,13 @@ export function SwipeableCard({
         )}
         style={{
           transform: `translateX(${translateX}px)`,
-          transition: dragging.current ? "none" : "transform 0.2s ease",
+          transition: draggingNow ? "none" : "transform 0.2s ease",
           touchAction: "pan-y",
         }}
         onTouchStart={(e) => onStart(e.touches[0].clientX)}
         onTouchMove={(e) => onMove(e.touches[0].clientX)}
         onTouchEnd={onEnd}
+        onTouchCancel={onEnd}
         onMouseDown={(e) => onStart(e.clientX)}
         onMouseMove={(e) => { if (dragging.current) onMove(e.clientX); }}
         onMouseUp={onEnd}
