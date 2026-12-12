@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
-  const { content, apiKey } = await request.json();
+  const { content, apiKey } = await request.json().catch(() => null) ?? {};
 
-  if (!content || !apiKey) {
+  if (typeof content !== "string" || !content.trim() || typeof apiKey !== "string" || !apiKey.trim()) {
     return NextResponse.json({ error: "缺少参数" }, { status: 400 });
   }
 
   const res = await fetch("https://api.deepseek.com/chat/completions", {
     method: "POST",
+    cache: "no-store",
+    signal: AbortSignal.any([request.signal, AbortSignal.timeout(55_000)]),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
@@ -26,13 +28,16 @@ export async function POST(request: Request) {
       temperature: 0.5,
       max_tokens: 64,
     }),
-  });
+  }).catch(() => null);
 
+  if (!res) return NextResponse.json({ error: "暂时连不上 DeepSeek，请稍后重试。" }, { status: 502 });
   if (!res.ok) {
     return NextResponse.json({ error: `DeepSeek API 错误: ${res.status}` }, { status: res.status });
   }
 
-  const data = await res.json();
+  const data = await res.json().catch(() => null);
+  if (typeof data?.choices?.[0]?.message?.content !== "string" || !data.choices[0].message.content.trim())
+    return NextResponse.json({error:"没有收到有效回复，请稍后再试。"}, { status: 502 });
   const summary = (data.choices[0].message.content as string).trim();
 
   return NextResponse.json({ summary });
