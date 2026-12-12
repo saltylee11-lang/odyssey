@@ -13,7 +13,7 @@ export function DayNumber({ birthdate, birthdayCalendar, trial, display }: { dis
   const notes = day ? notesForDate(today, trial ? undefined : birth, birthdayCalendar) : [];
   return <>
     <h2>第 <strong>{day ? (differenceInCalendarDays(today, birth) + 1).toLocaleString("en-US") : "…"}</strong> 天</h2>
-    {day && <time className="today-date" dateTime={day}>{displayDay(today, display)}</time>}
+    {day && <time className="today-date" dateTime={day}>{displayDay(today, display, undefined, "星期" + "日一二三四五六"[today.getDay()])}</time>}
     <CalendarNotes notes={notes} />
   </>;
 }

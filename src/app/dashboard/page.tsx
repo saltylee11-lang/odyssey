@@ -13,9 +13,9 @@ export default function DashboardPage() {
 async function LoadedDashboard() {
   const { user } = await getReader();
   if (!user) redirect("/");
-  const [profile, entries] = await Promise.all([getProfile(), getEntries(3)]);
+  const [profile, entries] = await Promise.all([getProfile(), getEntries(5)]);
   if (!profile) redirect("/");
   const source = user.user_metadata.odyssey_trial_source;
   return <>{typeof source === "string" && <TrialSync source={source} owner={profile.id} email={profile.email}/>}
-    <Dashboard profile={profile} entries={entries} /></>;
+    <Dashboard profile={profile} revision={crypto.randomUUID()} entries={entries} /></>;
 }
