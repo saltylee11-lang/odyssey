@@ -12,12 +12,16 @@ export function useReminder() {
   const [permission, setPermission] = useState<NotificationPermission>("default");
 
   useEffect(() => {
-    if ("Notification" in window) {
-      setPermission(Notification.permission);
+    function hydrate() {
+      if ("Notification" in window) setPermission(Notification.permission);
+      try {
+        const saved = localStorage.getItem("odyssey_reminder");
+        setReminder(saved ? JSON.parse(saved) : null);
+      } catch { setReminder(null); }
     }
-    // Load saved reminder
-    const saved = localStorage.getItem("odyssey_reminder");
-    if (saved) setReminder(JSON.parse(saved));
+    hydrate();
+    window.addEventListener("storage", hydrate);
+    return () => window.removeEventListener("storage", hydrate);
   }, []);
 
   const requestPermission = useCallback(async () => {
@@ -37,9 +41,7 @@ export function useReminder() {
     localStorage.setItem("odyssey_reminder", JSON.stringify(r));
     setReminder(r);
 
-    if (enabled) {
-      scheduleNotification(time);
-    }
+
     return true;
   }, [permission, requestPermission]);
 
@@ -50,7 +52,7 @@ export function useReminder() {
 
   // Check every minute if it's time to notify
   useEffect(() => {
-    if (!reminder?.enabled) return;
+    if (!reminder?.enabled || !("Notification" in window)) return;
 
     const interval = setInterval(() => {
       const now = new Date();
@@ -58,7 +60,7 @@ export function useReminder() {
       if (now.getHours() === h && now.getMinutes() === m) {
         const today = new Date().toDateString();
         const lastSent = localStorage.getItem("odyssey_reminder_last_sent");
-        if (lastSent !== today) {
+        if (lastSent !== today && Notification.permission === "granted") {
           new Notification("奥德赛", {
             body: "此刻，你在想什么？",
             icon: "/favicon.ico",
@@ -72,29 +74,4 @@ export function useReminder() {
   }, [reminder]);
 
   return { reminder, permission, saveReminder, deleteReminder, requestPermission };
-}
-
-function scheduleNotification(time: string) {
-  const [h, m] = time.split(":").map(Number);
-  const now = new Date();
-  const target = new Date();
-  target.setHours(h, m, 0, 0);
-
-  if (target <= now) {
-    target.setDate(target.getDate() + 1);
-  }
-
-  const msUntilTarget = target.getTime() - now.getTime();
-  // Schedule one-shot (browser will need to be open)
-  setTimeout(() => {
-    const today = new Date().toDateString();
-    const lastSent = localStorage.getItem("odyssey_reminder_last_sent");
-    if (lastSent !== today && Notification.permission === "granted") {
-      new Notification("奥德赛", {
-        body: "此刻，你在想什么？",
-        icon: "/favicon.ico",
-      });
-      localStorage.setItem("odyssey_reminder_last_sent", today);
-    }
-  }, msUntilTarget);
 }
