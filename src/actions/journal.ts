@@ -139,10 +139,11 @@ export async function updateEntrySummary(entryId: string, summary: string) {
     .from("journal_entries")
     .update({ summary })
     .eq("id", entryId)
-    .eq("user_id", userId);
+    .eq("user_id", userId).select("id").single();
 
   if (error) throw new Error(error.message);
   revalidatePath("/timeline");
+  revalidatePath("/search");
   revalidatePath("/dashboard");
   revalidatePath(`/journal/${entryId}`);
 }
@@ -233,7 +234,7 @@ export async function deleteEntry(id: string) {
     .from("journal_entries")
     .delete()
     .eq("id", id)
-    .eq("user_id", userId);
+    .eq("user_id", userId).select("id").single();
 
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard");
@@ -241,7 +242,9 @@ export async function deleteEntry(id: string) {
   revalidatePath("/search");
 }
 
-export async function searchEntries(query: string, tags: string[] = []) {
+export async function searchEntries(query: string, tags: string[] = [], page = 0) {
+  if (!Number.isSafeInteger(page) || page < 0) throw Error("页码无效。");
+  const start = page * 20;
   // PostgREST translates wildcards even in a quoted pattern. Match these literally.
   if (/[\\%*_]/.test(query)) {
     const term = query.toLowerCase();
@@ -249,7 +252,7 @@ export async function searchEntries(query: string, tags: string[] = []) {
     return entries.filter(entry =>
       (entry.content.toLowerCase().includes(term) || entry.summary?.toLowerCase().includes(term)) &&
       (!tags.length || tags.some(tag => entry.tags.includes(tag)))
-    ).slice(0, 20);
+    ).slice(start, start + 21);
   }
   const { userId, offset: dayOffset, birthdate } = await journalDates();
   const supabase = await getSupabaseServer();
@@ -259,7 +262,8 @@ export async function searchEntries(query: string, tags: string[] = []) {
     .select("*")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
-    .limit(20);
+    .order("id", { ascending: false })
+    .range(start, start + 20);
 
   if (query) {
     const pattern = `"%${query.replaceAll('"', '\\"')}%"`;
