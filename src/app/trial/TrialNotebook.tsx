@@ -13,7 +13,7 @@ import { trialProfile, trialEntries, trialOwner, updateTrialEntry, type TrialEnt
 import { momentTags } from '@/lib/moments';
 
 import { journalDayOffset } from '@/lib/birthdate';
-import { version } from '../../../package.json';
+import pkg from '../../../package.json';
 
 import timeline from '../timeline/timeline.module.css';
 
@@ -23,7 +23,7 @@ const JournalDetailView = dynamic(() => import('../journal/JournalDetailView').t
 const Celebrations = dynamic(() => import('../celebrations/Celebrations').then(m => m.Celebrations));
 const Settings = dynamic(() => import('../settings/Settings').then(m=>m.Settings));
 type Book = { profile: ReturnType<typeof trialProfile>; entries: TrialEntry[]; revision: string };
-export function TrialNotebook({ route, day }: { route: string; day: number | null }) {
+export function TrialNotebook({ route, day, guided }: { route: string; day: number | null; guided:boolean }) {
   const [book, setBook] = useState<Book | null>(null);
   const [error, setError] = useState(false);
   useEffect(()=>{
@@ -44,12 +44,12 @@ export function TrialNotebook({ route, day }: { route: string; day: number | nul
   if (error) return <main className="today-page"><p>浏览器无法读取本地日记本。请检查浏览器存储权限。</p><Link href="/">返回首页</Link></main>;
   if (!book) return <main className="today-page" role="status">正在打开本地日记本…</main>;
   const {profile} = book;
-  if (route === 'dashboard') return <Dashboard trial profile={profile} entries={book.entries.slice(0,3)} />;
-  if (route === 'journal/new') return <JournalEditor key={String(day)} owner={trialOwner} birthdate={profile.birthdate} journalOrigin={profile.journalOrigin} day={day !== null && day >= profile.firstDay ? day : null} guided={false} />;
+  if (route === 'dashboard') return <Dashboard trial profile={profile} revision={book.revision} entries={book.entries.slice(0,5)} />;
+  if (route === 'journal/new') return <JournalEditor key={String(day)+String(guided)} owner={trialOwner} birthdate={profile.birthdate} journalOrigin={profile.journalOrigin} display={profile.atlasDisplay} day={day !== null && day >= profile.firstDay ? day : null} guided={guided} />;
   if (route === 'timeline') return <main className={timeline.page}><h1 className="journal-title">时间轴</h1><TimelineReader scope={{owner:trialOwner,birthday:profile.birthdate,display:profile.atlasDisplay,hasBirthday:profile.hasBirthday,birthdayCalendar:profile.birthdayCalendar,firstDay:profile.firstDay,offset:journalDayOffset(profile.birthdate,profile.journalOrigin),revision:book.revision}} /></main>;
   if (route === 'celebrations') return <Celebrations owner={trialOwner} birthday={profile.birthdate} display={profile.atlasDisplay} />;
   if (route === 'search') return <TrialAtlas book={book}/>;
-  if (route === 'settings') return <Settings trial hasBirthday={profile.hasBirthday} profile={profile} entryCount={book.entries.length} version={version}/>;
+  if (route === 'settings') return <Settings trial hasBirthday={profile.hasBirthday} profile={profile} entryCount={book.entries.length} version={pkg.version}/>;
   const entry = book.entries.find(e=>route==='journal/'+e.id);
   return entry ? <TrialDetail key={entry.id} entry={entry} profile={profile}/> : <main className="today-page"><p>这条记录在当前浏览器里找不到了。</p><Link href="/trial/timeline">返回时间轴</Link></main>;
 }
