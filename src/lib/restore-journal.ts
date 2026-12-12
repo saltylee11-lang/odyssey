@@ -1,3 +1,4 @@
+import { dateOf } from "./journal-date";
 import { journalDayOffset } from './birthdate';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { ImportRow } from './journal-import';
@@ -36,6 +37,8 @@ export async function journalRows(file: RecordObject, owner: { id: string; email
     if (typeof timestamp !== 'string' || !Number.isFinite(Date.parse(timestamp)) || typeof entry.content !== 'string'
       || (entry.tags != null && (!Array.isArray(entry.tags) || !entry.tags.every(t => typeof t === 'string')))) throw Error(`第 ${i + 1} 篇日记的数据不完整。`);
     if (trial && (typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || !Number.isFinite(parseISO(entry.date).getTime()))) throw Error(`第 ${i+1} 篇试用日记缺少有效日期。`);
+    if (!trial && entry.dayNumber != null && (!Number.isSafeInteger(entry.dayNumber)
+        || !dateOf(sourceBirth,Number(entry.dayNumber)))) throw Error(`第 ${i+1} 篇日记的天数超出有效范围。`);
     return { id: await restoredId(owner.id, entry, timestamp, i, trial && !localTrial && entry.sourceAccount !== owner.id), user_id: owner.id, content: entry.content,
       created_at: timestamp, summary: typeof entry.summary === 'string' ? entry.summary : '', tags: (entry.tags ?? []) as string[],
       day_number: trial && typeof entry.date === 'string'

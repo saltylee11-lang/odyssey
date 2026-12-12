@@ -1,7 +1,3 @@
-import { SYSTEM_PROMPT } from "@/lib/ai/prompts";
-
-const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions";
-
 export interface AIResponse {
   reply: string;
   summary: string;
