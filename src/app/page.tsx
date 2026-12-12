@@ -10,6 +10,7 @@ import { BirthdayField } from "@/components/BirthdayField";
 import type { BirthdayCalendar } from "@/lib/calendar/lunar";
 import { beginRegistration, readBinding, setBinding } from "@/lib/trial-binding";
 import { saveTrialBirthday, saveTrialSetting, trialProfile } from "@/lib/trial-journal";
+import { Brand } from "@/components/ui/Brand";
 import { ArrowUpRight } from "@/components/ui/ArrowUpRight";
 
 
@@ -36,6 +37,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [hasLocalData, setHasLocalData] = useState(false);
 
+  const [synced, setSynced] = useState(false);
   const [hasTrial, setHasTrial] = useState(false);
   const [waitingEmail, setWaitingEmail] = useState("");
   const [trialName, setTrialName] = useState("");
@@ -51,12 +53,13 @@ export default function Home() {
           const profile = trialProfile();
           if (!binding || binding.phase === "waiting") {
             setHasTrial(true);
-            setTrialName(profile.hasBirthday ? profile.name : "");
+            setTrialName(profile.hasBirthday ? profile.name.trim() : "");
             setName(profile.name); setBirthdate(profile.hasBirthday ? profile.birthdate : ""); setBirthdayCalendar(profile.birthdayCalendar);
           }
         }
         if (binding) {
-          setEmail(binding.email); setRegEmail(binding.email);
+          setSynced(binding.phase !== "waiting");
+          if (binding.phase !== "done") { setEmail(binding.email); setRegEmail(binding.email); }
           if (binding.phase === "waiting") setWaitingEmail(binding.email);
         }
         if (action === "register" || action === "login") {
@@ -70,7 +73,7 @@ export default function Home() {
     loadLocal();
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (user) router.replace("/dashboard");
-    });
+    }).catch(() => { /* Local writing remains available when account checks fail. */ });
   }, [router, supabase]);
 
 
@@ -167,11 +170,10 @@ export default function Home() {
 
   async function migrateIfNeeded(email?: string) {
     if (!hasLocalData) return;
-    const localUser = localStorage.getItem("odyssey_user");
-    const localEntries = localStorage.getItem("odyssey_entries");
-    if (!localUser || !localEntries) return;
-
     try {
+      const localUser = localStorage.getItem("odyssey_user");
+      const localEntries = localStorage.getItem("odyssey_entries");
+      if (!localUser || !localEntries) return;
       const { importLocalData } = await import("@/actions/migration");
       const legacy = JSON.parse(localUser), entries = JSON.parse(localEntries);
       if (!email || legacy.email?.trim().toLowerCase() !== email.toLowerCase()) return;
@@ -191,17 +193,30 @@ export default function Home() {
   return (
     <main className="night-sea">
       <Image src="/moonlit-sea.webp" alt="海天交界处，一叶小舟停在月光的倒影旁。" fill sizes="100vw" preload unoptimized className="sea-image" />
-      <header className="sea-masthead"><span>奥德赛</span><span className="masthead-separator" /><span>飘风不终朝，骤雨不终日。</span></header>
+      <header className="sea-masthead">
+        <Brand />
+        <button className="cover-login" onClick={() => {
+          setMode("login"); setError(""); dialog.current?.showModal();
+        }}>账号登录 <ArrowUpRight /></button>
+      </header>
       <section className="sea-entry">
-        <div><h1 lang="en">Odyssey</h1><p>在这里，和自己待一会儿。</p></div>
-        <button className="open-journal" onClick={() => dialog.current?.showModal()}>打开日记本 <ArrowUpRight /></button>
+        <h1 lang="en">Odyssey</h1>
+        <p>在这里，和自己待一会儿。</p>
+        <div className="cover-actions">
+          {synced ? <button className="open-journal" onClick={() => dialog.current?.showModal()}>打开日记本 <ArrowUpRight /></button>
+            : <Link className="open-journal" href="/trial/dashboard" prefetch={false}>{trialName ? "继续本机日记" : "免注册试写"} <ArrowUpRight /></Link>}
+          {!synced && <button className="cover-register" onClick={()=>{
+            setMode(waitingEmail ? "login" : "register"); setError(""); dialog.current?.showModal();
+          }}>{waitingEmail ? "登录并同步" : trialName ? "注册并同步" : "注册账号"}</button>}
+        </div>
       </section>
+      <footer className="cover-verse">飘风不终朝，骤雨不终日。</footer>
       <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-title">
         <button className="dialog-close" type="button" aria-label="关闭登录窗口" onClick={() => dialog.current?.close()}>×</button>
         <section className="auth-panel">
           <div className="auth-form-wrap">
-            <h2 id="auth-title">{registering ? (trialName ? "留下这本日记" : "写下第一页") : "翻开航海日志"}</h2>
-            <p className="auth-intro">{registering ? (trialName ? trialName + "，注册后，你的试用记录会自动同步到新账号。" : "从今天起，把你的所思所想留在这里。") : "今日无风无浪，我们继续起航。"}</p>
+            <h2 id="auth-title">{registering ? (trialName ? "留下这本日记" : "写下第一页") : "登录日记本"}</h2>
+            <p className="auth-intro">{registering ? (trialName ? trialName + "，注册后，你的试用记录会自动同步到新账号。" : "从今天起，把你的所思所想留在这里。") : "用注册邮箱登录，继续上一次的记录。"}</p>
             <div className="auth-switch" aria-label="账户操作">
               {(["login", "register"] as const).map((tab) => (
                 <button key={tab} type="button" disabled={loading} aria-pressed={mode === tab} onClick={() => {
@@ -229,7 +244,7 @@ export default function Home() {
               {error && <p className="form-error" role="alert">{error === "Invalid login credentials" ? "邮箱或密码不正确，请再试一次。" : error}</p>}
               <button type="submit" disabled={loading} className="ink-button">{loading ? "连接中…" : registering ? (trialName ? "注册并同步" : "创建日记本") : "登录日记本"}<span aria-hidden="true">→</span></button>
             </form>
-            <div className="trial-invite"><Link href="/trial/dashboard" prefetch={false}>本地试用 <span aria-hidden="true">→</span></Link><small>免注册，记录保存在本地。</small></div>
+            {!synced && <div className="trial-invite"><Link href="/trial/dashboard" prefetch={false}>{trialName ? "继续本机日记" : "免注册试写"} <span aria-hidden="true">→</span></Link><small>试用记录只保存在当前浏览器。</small></div>}
           </div>
         </section>
       </dialog>

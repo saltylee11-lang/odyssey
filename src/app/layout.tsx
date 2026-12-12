@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./odyssey.css";
 import { ToastProvider } from "@/components/ui/Toast";
 import { BottomNav } from "@/components/ui/BottomNav";
 
 export const metadata: Metadata = {
-  title: "奥德赛 - 寻找归途",
-  description: "通过 AI 对话，记录和探索你人生的每一个想法",
+  title: "奥德赛 Odyssey · 私人日记",
+  description: "写下今天的事，沿时间轴回看自己的生活。",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -37,7 +38,7 @@ function PWARegister() {
           }
           if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
-              navigator.serviceWorker.register('/sw.js');
+              navigator.serviceWorker.register('/sw.js').catch(() => {});
             });
           }
         `,
