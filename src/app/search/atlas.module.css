@@ -7,8 +7,8 @@
   color: var(--ink);
 }
 .masthead, .readout, .chartFoot, .legend, .masthead nav { display: flex; align-items: baseline; }
-.masthead { justify-content: space-between; gap: 16px; border-bottom: 2px solid var(--ink); padding-bottom: 15px; }
-.masthead h1 { font: 650 clamp(34px, 5vw, 52px)/1.2 var(--display); letter-spacing: .065em; }
+.masthead { justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 15px; }
+.masthead h1 { font: var(--heading); letter-spacing: .025em; }
 .masthead nav { gap: 18px; font-size: 13px; color: var(--muted); }
 .masthead nav a { padding: 7px 0; text-underline-offset: 5px; }
 .masthead nav a:hover, .textButton:hover { text-decoration: underline; }
@@ -18,7 +18,7 @@
 .description, .cloudCaption, .note, .resultCount { color: var(--muted); line-height: 1.7; font-size: 14px; }
 .description, .cloudCaption { margin-top: 5px; }
 .note, .resultCount { margin-top: 12px; overflow-wrap: anywhere; }
-.searchBox { display: flex; align-items: center; gap: 13px; margin-top: 14px; padding: 0 15px; border: 1px solid #aebdb8; background: #fcfbf7; border-radius: 7px; }
+.searchBox { display: flex; align-items: center; gap: 13px; margin-top: 14px; padding: 0 15px; border: 1px solid #aebdb8; background: #fcfbf7; border-radius: 11px; }
 .searchBox:focus-within { outline: 2px solid var(--past); outline-offset: 2px; }
 .searchBox input { flex: 1; width: 0; min-width: 0; padding: 13px 0; font-size: 16px; outline: 0; }
 .searchBox input::placeholder { color: #647672; }
@@ -38,10 +38,10 @@
 .results mark { background: #dce8d9; color: #173b3b; }
 .textButton { margin-inline-start: 9px; color: var(--past); text-underline-offset: 3px; }
 .scale { display: inline-flex; position: absolute; right: 0; top: 28px; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; }
-.scale button { min-width: 57px; padding: 7px 9px; border-radius: 5px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.scale button { min-width: 57px; padding: 7px 9px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .scale button:hover { background: #e6ebe4; }
 .scale button[aria-pressed=true] { background: var(--ink); color: #fffef7; }
-.chart { margin-top: 18px; padding: clamp(15px, 3vw, 29px); background: #fbfaf5; border: 1px solid var(--line); border-radius: 7px; }
+.chart { margin-top: 18px; padding: clamp(15px, 3vw, 29px); background: #fbfaf5; border: 1px solid var(--line); border-radius: 11px; }
 .readout { justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 17px; }
 .readout p { font: 17px/1.15 var(--display); }
 .readout strong { font: normal clamp(30px, 4vw, 43px)/1 Georgia, serif; letter-spacing: -.045em; }
@@ -76,7 +76,7 @@
   font-size: calc(clamp(14px, 2.4cqi, 19px) + var(--weight) * clamp(20px, 6.2cqi, 50px));
   font-weight: 500;
   line-height: 1.13;
-  color: color-mix(in srgb, #827397, #6837a4 calc(var(--weight) * 100%));
+  color: color-mix(in srgb, #547776, #103e50 calc(var(--weight) * 100%));
   cursor: pointer;
 }
 .cloud[data-packed] button { position: absolute; }
@@ -91,13 +91,13 @@
 }
 .cloud button:focus-visible { z-index: 2; outline: 2px solid currentColor; outline-offset: 3px; }
 .cloud button:focus-visible span, .cloud button:active span {
-  color: #502684;
+  color: #8c5727;
   transform: translateY(-3px) scale(1.13);
 }
 @media (hover: hover) and (pointer: fine) {
   .cloud button:hover { z-index: 3; }
   .cloud button:hover span {
-    color: #502684;
+    color: #8c5727;
     transform: translateY(-4px) scale(1.16);
     filter: drop-shadow(0 2px 2px var(--paper, #f8f7f1));
   }
@@ -142,3 +142,14 @@
 .graphAxis span { min-width: 0; max-width: 33%; }
 .graphAxis span:nth-child(2) { text-align: center; }
 .graphAxis span:last-child { text-align: end; }
+
+.masthead, .masthead nav, .statsRange, .statsHeader, .statsNumbers { flex-wrap: wrap; }
+.masthead nav { row-gap: 2px; }
+.statsHeader h3 { scroll-margin-top: 22px; }
+.more { padding: 11px 20px; border: 1px solid var(--line); border-radius: 8px; margin-top: 12px; font-size: 14px; }
+.more:hover { background: #e6ebe4; }
+@media(max-width: 380px) {
+  .masthead nav { gap: 9px; }
+  .masthead { gap: 10px; }
+  .periods button { padding-inline: 10px; }
+}
