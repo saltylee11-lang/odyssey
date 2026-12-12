@@ -5,6 +5,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { addDays, format, isSameDay, parseISO } from "date-fns";
 import type { DateDisplay } from "@/lib/calendar/lunar";
+import { journalDayLabel } from "@/lib/journal-date";
 import { displayDay } from "@/lib/calendar/display";
 import { readJournalKey, subscribeKey } from "@/lib/journal-key";
 import { chatWithAI } from "@/lib/ai";
@@ -20,7 +21,7 @@ import { MomentButtons, MomentLabel } from "@/components/MomentButtons";
 
 const JournalField = dynamic(() => import("@/components/ui/JournalField").then(m => m.JournalField));
 
-const reflectionPrompt = "Cue → Craving → Resonse → Reward";
+const reflectionPrompt = "给这篇日记留一句话…";
 
 type Entry = { userId?: string; tags: string[]; content: string; summary: string; dayNumber: number; createdAt: string };
 type Message = { sequence: number; role: string; content: string };
@@ -148,7 +149,7 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
     setDeleting(true);
     try {
       await onDelete();
-      router.push(`${base}/timeline?day=${entry.dayNumber}`);
+      router.replace(`${base}/timeline?day=${entry.dayNumber}`);
       toast("已删除", "success");
     } catch {
       toast("删除失败", "error");
@@ -159,9 +160,9 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
   }
 
   return (
-    <main className="flex-1 flex flex-col p-6 pb-24 max-w-lg mx-auto w-full">
+    <main className="entry-detail flex-1 flex flex-col p-6 pb-24 max-w-lg mx-auto w-full">
 
-      <header className="section-heading detail-heading"><h1>第 {entry.dayNumber} 天</h1><Link href={`${base}/timeline?day=${entry.dayNumber}`}>查看当天 →</Link></header>
+      <header className="section-heading detail-heading"><h1>{journalDayLabel(entry.dayNumber)}</h1><Link href={`${base}/timeline?day=${entry.dayNumber}`}>查看当天 →</Link></header>
       <div className="text-sm text-slate-500 mb-6 whitespace-pre-line">
         <time dateTime={format(journalDate, "yyyy-MM-dd")}>{displayDay(journalDate, display, undefined, sameDay ? format(created, "HH:mm") : "")}</time>
         {!sameDay && <p>写于 {displayDay(created, display, undefined, format(created, "HH:mm"))}</p>}
@@ -176,7 +177,9 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
             <MomentButtons value={editMoment} disabled={writing} onChange={setEditMoment}/>
             <div className="entry-tools"><Button disabled={writing || !bodyDraft.trim()} onClick={saveBody}>
               {savingBody ? "保存中…" : "保存修改"}</Button>
-              <button disabled={writing} onClick={() => setBodyDraft(null)}>取消修改</button></div>
+              <button disabled={writing} onClick={() => {
+                if ((bodyDraft === entry.content && momentOf(entry.tags) === editMoment) || window.confirm("放弃本次对正文和时刻的修改？")) setBodyDraft(null);
+              }}>取消修改</button></div>
           </div>}
         {bodyDraft === null && <div className="entry-tools">
           <button disabled={writing || editingSummary} onClick={() => {setEditMoment(momentOf(entry.tags));setBodyDraft(entry.content);}}>修改正文</button>
@@ -206,12 +209,13 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
       {expanded && !apiKey && <div id="entry-chat" className="dialogue mb-4"><p>连接 DeepSeek 后，可以围绕这条记录继续聊。</p><Link href={base+"/settings#ai"} className="guided-link">去设置密钥 →</Link></div>}
       {expanded && apiKey && (
         <div id="entry-chat" className="mb-6 space-y-3">
+          <p className="ai-note">发送后，这篇日记和已有对话会交给 DeepSeek 处理。</p>
           <Textarea grow
             glass
             readOnly={writing}
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
-            placeholder="继续对话..."
+            aria-label="继续对话" placeholder="继续对话…"
             className="w-full min-h-[80px]"
           />
           <div className="flex gap-2">
@@ -255,7 +259,7 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
         ) : entry.summary ? (
           <div>
             <button
-              disabled={writing}
+              disabled={writing || bodyDraft !== null}
               onClick={() => { setEditedSummary(entry.summary); setEditingSummary(true); }}
               className="text-sm font-medium text-left hover:text-indigo-500 transition-colors cursor-pointer"
             >
@@ -265,14 +269,14 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
               {apiKey && (
                 <button
                   onClick={handleResummarize}
-                  disabled={writing}
+                  disabled={writing || bodyDraft !== null}
                   className="text-xs text-indigo-400 hover:text-indigo-600 transition-colors cursor-pointer"
                 >
                   {resummarizing ? "生成中..." : "重写思考"}
                 </button>
               )}
               <button
-                disabled={writing}
+                disabled={writing || bodyDraft !== null}
                 onClick={() => { setEditedSummary(""); setEditingSummary(true); }}
                 className="text-xs text-slate-300 hover:text-slate-500 transition-colors cursor-pointer"
               >
@@ -283,7 +287,7 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
         ) : (
           <div>
             <button
-              disabled={writing}
+              disabled={writing || bodyDraft !== null}
               onClick={() => { setEditedSummary(""); setEditingSummary(true); }}
               className="text-sm text-left text-slate-500 hover:text-indigo-500 transition-colors cursor-pointer"
             >
@@ -292,7 +296,7 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
             {apiKey && (
               <button
                 onClick={handleResummarize}
-                disabled={writing}
+                disabled={writing || bodyDraft !== null}
                 className="ml-3 text-xs text-indigo-400 hover:text-indigo-600 transition-colors cursor-pointer"
               >
                 {resummarizing ? "生成中..." : "AI 生成"}
@@ -306,7 +310,7 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
         <div>
           {!deleteConfirm ? (
             <button
-              disabled={writing} onClick={() => setDeleteConfirm(true)}
+              disabled={writing || editingSummary || bodyDraft !== null} onClick={() => setDeleteConfirm(true)}
               className="text-xs text-slate-300 hover:text-red-400 transition-colors cursor-pointer"
             >
               删除这条记录
@@ -315,7 +319,7 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
             <div className="flex items-center justify-center gap-2">
               <button
                 onClick={handleDelete}
-                disabled={writing}
+                disabled={writing || editingSummary || bodyDraft !== null}
                 className="text-xs bg-red-500 text-white px-4 py-1.5 rounded-full hover:bg-red-600 transition-colors cursor-pointer"
               >
                 {deleting ? "删除中..." : "确认删除"}
