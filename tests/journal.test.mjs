@@ -1,0 +1,109 @@
+// Run the project's TypeScript directly in memory without adding a test dependency.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import ts from "typescript";
+import { parseISO } from "date-fns";
+
+const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const modules = new Map();
+function load(file) {
+  const filename = require.resolve(path.resolve(__dirname, "../src", file + ".ts"));
+  if (modules.has(filename)) return modules.get(filename);
+  const local = createRequire(filename);
+  const result = {};
+  modules.set(filename, result);
+  const javascript = ts.transpileModule(fs.readFileSync(filename,"utf8"), {
+    compilerOptions:{target:ts.ScriptTarget.ES2022, module:ts.ModuleKind.CommonJS, esModuleInterop:true},
+  }).outputText;
+  const resolve = name => {
+    if (name.startsWith("@/")) return load(name.slice(2));
+    if (!name.startsWith(".") || name.endsWith(".json")) return local(name);
+    return load(path.relative(path.resolve(__dirname,"../src"),path.resolve(path.dirname(filename),name)));
+  };
+  new Function("exports","require",javascript)(result,resolve);
+  return result;
+}
+const { dayOf,dateOf,journalDayLabel } = load("lib/journal-date");
+const { listDrafts,draftKey } = load("lib/draft-index");
+const { journalDayOffset } = load("lib/birthdate");
+const { journalRows } = load("lib/restore-journal");
+const { dailyCounts } = load("lib/writing-count");
+const { upcoming,celebrationNotes } = load("lib/celebrations");
+const { momentOf,momentTags } = load("lib/moments");
+const { trialBackup, trialProfile, trialEntries, newTrialEntry, updateTrialEntry } = load("lib/trial-journal");
+const { previewTrialImport, confirmTrialImport } = load("lib/trial-import");
+const { asSolar,asLunar } = load("lib/calendar/lunar");
+class Store {
+  setItem(key,value){ this[key] = String(value); }
+  getItem(key){ return this[key] ?? null; }
+  removeItem(key){ delete this[key]; }
+}
+const birth = "2000-02-29";
+
+test("Birth is day 1, including leap years and changes of local UTC offset", () => {
+  for (const d of [birth,"2000-03-01","2026-03-08","2026-11-01","2026-12-12"]) {
+    assert.equal(dateOf(birth,dayOf(birth,parseISO(d))),d);
+  }
+  assert.equal(dayOf(birth,parseISO(birth)),1);
+  assert.equal(journalDayLabel(0),"出生前 1 天");
+  assert.equal(dateOf(birth,Number.MAX_SAFE_INTEGER),"");
+});
+test("A change of birthday preserves dated drafts, including tab conflicts and trial day zero",()=>{
+  const local = new Store(), tab = new Store();
+  const origin = "2026-01-02", off = journalDayOffset(birth,origin);
+  const write = draftKey("demo",false)+":";
+  local.setItem(write+"0",JSON.stringify({content:"first"}));
+  tab.setItem(write+"0",JSON.stringify({content:"different"}));
+  local.setItem(write+"3","broken");
+  local.setItem(draftKey("demo",true)+":-1",JSON.stringify({messages:[{}]}));
+  local.setItem(draftKey("other",false)+":1",JSON.stringify({content:"unrelated"}));
+  assert.deepEqual(listDrafts("demo",birth,off,local,tab).map(d=>[d.date,d.guided]),[["2026-01-01",false],["2025-12-31",true]]);
+});
+test("Statistics count characters on the journal date, including backdated entries",()=>{
+  const entries = [{content:"海 💙\n光",dayNumber:2,createdAt:"2026-12-13T04:00:00Z"}];
+  assert.deepEqual(dailyCounts(entries,birth),{"2000-03-01":3});
+});
+test("Moments are exclusive and preserve other tags",()=>{
+  const tags = momentTags("blue", momentTags("gold",["足球"]));
+  assert.equal(momentOf(tags),"blue");
+  assert.deepEqual(momentTags(undefined,tags),["足球"]);
+});
+test("Celebrations agree between dashboard and timeline on day 100 and leap anniversaries",()=>{
+  const item={id:"1",start_date:birth,calendar:"solar",yearly:true,hundreds:true,title:"出发"};
+  const hundred=dateOf(birth,100);
+  assert.equal(upcoming(item,hundred).label,"第 100 天");
+  assert.equal(celebrationNotes([item],hundred,hundred).get(hundred)[0].label,"出发 · 第 100 天");
+  assert.equal(upcoming(item,"2001-02-28").label,"1 周年");
+  for(const d of [birth,"2024-02-10","2026-12-13"]) assert.equal(asSolar(asLunar(d)),d);
+});
+test("Reject cross-account, out-of-range, and malformed imports",async ()=>{
+  const owner={id:"demo",email:"writer@example.com",birthdate:birth};
+  const entry={createdAt:"2025-01-01T12:00:00Z",content:"test"};
+  await assert.rejects(journalRows({profile:{id:"other"},entries:[entry]},owner),/另一个账号/);
+  await assert.rejects(journalRows({entries:[{...entry,dayNumber:1e12}]},owner),/天数/);
+  await assert.rejects(journalRows({entries:[{...entry,tags:[42]}]},owner),/不完整/);
+});
+test("Trial save, edit, export, restore and duplicate prevention round trip",async ()=>{
+  Object.defineProperty(globalThis,"localStorage",{value:new Store(),configurable:true});
+  globalThis.window=new EventTarget();
+  globalThis.localStorage.setItem("odyssey:trial:start","2026-02-01");
+  const saved = newTrialEntry("第一行\n\n第三行",momentTags("blue"),7,birth,"想法",[{role:"user",content:"问题"}]);
+  await updateTrialEntry(saved.id,entry=>({...entry,content:entry.content+"。"}));
+  const rows=trialEntries(birth), backup=trialBackup(rows,birth);
+  assert.equal(rows[0].dayNumber,7);
+  assert.equal(backup.entries[0].date,"2000-03-06");
+  assert.equal((await previewTrialImport(backup)).rows.length,0);
+  Object.defineProperty(globalThis,"localStorage",{value:new Store(),configurable:true});
+  trialProfile();
+  const plan=await previewTrialImport(backup);
+  assert.equal(await confirmTrialImport(plan),1);
+  assert.equal(await confirmTrialImport(plan),0);
+  assert.deepEqual(JSON.parse(JSON.stringify(trialEntries(birth))),rows);
+  globalThis.localStorage.setItem("odyssey:trial:binding",JSON.stringify({phase:"done"}));
+  assert.throws(()=>newTrialEntry("不能覆盖",[],7,birth,"",[]),/正在转入/);
+});
