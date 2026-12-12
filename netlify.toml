@@ -1,3 +1,7 @@
 [build]
   command = "npm run build"
   publish = ".next"
+
+# Also run the Next.js adapter for source uploads without a linked repository.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
