@@ -5,7 +5,7 @@
 .day small { font: 400 16px/1.4 var(--display); letter-spacing: normal; }
 .date, .card time { white-space: pre-line; }
 .date { color: var(--muted); font-size: 14px; margin-top: 6px; }
-.jump { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 17px; color: var(--muted); font-size: 13px; }
+.jump { display: flex; align-items: center; justify-content: center; gap: 5px; color: var(--muted); font-size: 13px; }
 .jump input { width: 64px; height: 34px; padding: 0 5px; text-align: center; background: #fffdf8; color: var(--ink); border: 1px solid var(--line); border-radius: 5px; appearance: textfield; }
 .jump input::-webkit-inner-spin-button, .jump input::-webkit-outer-spin-button { appearance: none; }
 .jump button { padding: 7px 6px; color: #325966; }
@@ -44,10 +44,31 @@
 .day[data-milestone=thousand], .tick[data-milestone=thousand] span { color: #795414; font-weight: 650; }
 .notes { min-height: 30px; display: grid; align-content: center; gap: 4px; margin-top: 3px; }
 .relativeDate { color: var(--muted); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.selection .jump { margin-top: 6px; }
+
 .tick[data-calendar]::before { content: ""; position: absolute; bottom: 34px; left: -2px; width: 4px; height: 4px; border-radius: 50%; background: #ae985e; }
 .tick[data-calendar=term]::before { background: #60877b; }
 .tick[data-calendar=work]::before { background: #ae7156; }
 .tick[data-calendar=birthday]::before { background: #9a7429; width: 6px; height: 6px; left: -3px; }
 
 .tick[data-calendar=celebration]::before { background: #ae7930; width: 6px; height: 6px; left: -3px; }
+
+
+.step, .tools, .entriesHead { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.step button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fffefa; font: 28px/1 Georgia,serif; padding-bottom: 4px; }
+.step button:enabled:hover, .tools > button:enabled:hover { background: #e7eeea; }
+.tools { margin: 14px auto 0; gap: 8px; flex-wrap: wrap; }
+.tools > button { min-height: 40px; padding: 4px 10px; font-size: 13px; color: #285963; border-radius: 7px; }
+.tools .pick { display: block; box-sizing: border-box; font: 15px/1.4 var(--font-sans); border: 1px solid var(--line); background: #fffefa; padding: 5px 10px; border-radius: 7px; min-height: 40px; max-width: 170px; }
+.tools button:disabled, .step button:disabled { opacity: .46; }
+.entriesHead { justify-content: space-between; color: var(--muted); font-size: 14px; }
+.entriesHead a, .empty a { display: inline-flex; align-items: center; background: var(--ink); color: white; border-radius: 8px; padding: 10px 15px; }
+.empty a { margin-top: 17px; }
+.card { border-radius: 14px; }
+@media(max-width: 460px) {
+  .tools { gap: 4px; }
+  .tools > button { padding-inline: 4px; }
+  .tools .pick { font-size: 16px; width: 146px; padding-inline: 6px; }
+  .step { gap: 11px; }
+  .step button { flex: none; }
+  .day { font-size: clamp(34px, 10vw, 46px); }
+}

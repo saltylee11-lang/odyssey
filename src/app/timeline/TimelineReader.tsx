@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
+import { dateOf, dayOf } from "@/lib/journal-date";
 import { displayDay } from "@/lib/calendar/display";
 import { zhCN } from "date-fns/locale";
 import { useLocalDay } from "@/hooks/useLocalDay";
@@ -56,6 +57,7 @@ function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialD
   scope: TimelineScope; birthdate: Date; events: Celebration[]; today: number; firstDay: number; lastDay: number; initialDay: number;
 }) {
   const [day, setDay] = useState(initialDay);
+  const [byDate, setByDate] = useState(true);
   const ruler = useRef<HTMLDivElement>(null);
   const position = useRef(initialDay);
   const date = addDays(birthdate, day - 1);
@@ -77,8 +79,8 @@ function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialD
   const notes = notesAt(date);
   const dateLabel = displayDay(date, scope.display, undefined, format(date, "EEEE", { locale: zhCN }));
   const daysFromToday = day - today;
-  const relativeDate = daysFromToday === 0 ? "此刻"
-    : `${daysFromToday < 0 ? "距离今日" : "还有"} ${Math.abs(daysFromToday)} 天`;
+  const relativeDate = daysFromToday === 0 ? "今天"
+    : `${Math.abs(daysFromToday)} 天${daysFromToday < 0 ? "前" : "后"}`;
   const distance = (lastDay - firstDay) * DAY_SPACING;
   const firstVisible = Math.max(firstDay, day - BUFFER_DAYS);
   const lastVisible = Math.min(lastDay, day + BUFFER_DAYS);
@@ -86,7 +88,7 @@ function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialD
   const selectedEntries = selected.data?.entries;
 
   function jump(target: number) {
-    if (!Number.isInteger(target) || target < firstDay || target > lastDay) return;
+    if (!Number.isInteger(target) || target < firstDay || target > lastDay || !dateOf(scope.birthday, target)) return;
     ruler.current?.scrollTo({ left: (target - firstDay) * DAY_SPACING, behavior: "instant" });
     position.current = target;
     setDay(target);
@@ -138,14 +140,25 @@ function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialD
   return (
     <>
       <div className={styles.selection}>
-        <p className={styles.day} data-milestone={milestone(day)}>{day < 1
-          ? <><small>{trial && !scope.hasBirthday ? "日记起点前" : "出生前"}</small> {1 - day} <small>天</small></> : day}</p>
+        <div className={styles.step}>
+          <button type="button" disabled={day <= firstDay} aria-label="前一天" onClick={() => jump(day-1)}>‹</button>
+          <p className={styles.day} data-milestone={milestone(day)}>{day < 1
+          ? <><small>{trial && !scope.hasBirthday ? "日记起点前" : "出生前"}</small> {1 - day} <small>天</small></> : <><small>第</small> {day.toLocaleString("zh-CN")} <small>天</small></>}</p>
+          <button type="button" disabled={day >= lastDay} aria-label="后一天" onClick={() => jump(day+1)}>›</button>
+        </div>
         <p className={styles.date}>{dateLabel}</p>
         <div className={styles.notes}>
           <p className={styles.relativeDate}>{relativeDate}</p>
           <CalendarNotes notes={notes} />
         </div>
-        <form className={styles.jump} onSubmit={event => {
+        <div className={styles.tools}>
+          <button type="button" onClick={() => setByDate(!byDate)}>{byDate ? "按天数跳转" : "按日期跳转"}</button>
+          {byDate ? <input className={styles.pick} type="date" aria-label="选择公历日期" value={dateOf(scope.birthday,day)}
+            min={dateOf(scope.birthday,firstDay)} max={dateOf(scope.birthday,lastDay) || "9999-12-31"}
+            onChange={e => {
+              if (e.target.validity.valid && e.target.value) jump(dayOf(scope.birthday, parseISO(e.target.value)));
+            }} /> :
+          <form className={styles.jump} onSubmit={event => {
           event.preventDefault();
           const input = event.currentTarget.elements.namedItem("jumpDay") as HTMLInputElement;
           jump(input.valueAsNumber);
@@ -153,11 +166,12 @@ function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialD
         }}>
           <label htmlFor="jumpDay">跳转到第</label>
           <input id="jumpDay" name="jumpDay" type="number" inputMode="numeric" min={firstDay} max={lastDay}
-            required placeholder={String(today)} />
+            required placeholder={String(day)} />
           <span>天</span>
           <button type="submit">前往</button>
-          <button type="button" onClick={() => jump(today)}>今天</button>
-        </form>
+        </form>}
+          <button type="button" disabled={day===today} onClick={() => jump(today)}>回到今天</button>
+        </div>
       </div>
 
       <div className={styles.ruler}>
@@ -198,6 +212,10 @@ function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialD
 
       {markers.failed && <div className={styles.empty}><button onClick={markers.retry}>重新读取日期标记</button></div>}
       <section className={styles.entries} aria-label="当天的日记">
+        {selectedEntries && selectedEntries.length > 0 && <div className={styles.entriesHead}>
+          <span>当天共 {selectedEntries.length} 篇</span>
+          {day <= today && day >= (scope.firstDay ?? 1) && <Link href={base+"/journal/new?day="+day}>＋ 再写一条</Link>}
+        </div>}
         {selected.failed ? <div className={styles.empty}><p>这一天的日记暂时无法读取</p><button onClick={selected.retry}>重试</button></div>
           : !selectedEntries ? <p className={styles.empty} role="status">正在读取当天的日记…</p>
           : selectedEntries.length ? selectedEntries.map(entry => (
@@ -205,7 +223,7 @@ function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialD
             <MomentLabel value={momentOf(entry.tags)} />
             {entry.summary && entry.content && entry.summary !== entry.content && <p className={styles.summary}>{entry.summary}</p>}
             <JournalText className={styles.body}>{entry.content || entry.summary}</JournalText>
-            <time dateTime={entry.created_at}>{day === today ? format(new Date(entry.created_at), "HH:mm") : displayDay(new Date(entry.created_at), scope.display, "M月d日", format(new Date(entry.created_at), "HH:mm"))}</time>
+            <time dateTime={entry.created_at}>{format(new Date(entry.created_at), "yyyy-MM-dd") === format(date, "yyyy-MM-dd") ? format(new Date(entry.created_at), "HH:mm") : "写于 " + displayDay(new Date(entry.created_at), scope.display, "yyyy年M月d日", format(new Date(entry.created_at), "HH:mm"))}</time>
           </Link>
         )) : (
           <div className={styles.empty}>

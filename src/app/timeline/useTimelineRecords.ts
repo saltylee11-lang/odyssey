@@ -57,7 +57,7 @@ type Result = Awaited<ReturnType<typeof readRange>>;
 type Cached = { data?: Result; pending?: Promise<Result>; expires: number };
 // In-tab only. The server issues a new revision after a route refresh or journal edit.
 const records = new Map<string, Cached>();
-function useRange(scope: TimelineScope, first: number, last: number, markers: boolean) {
+export function useRange(scope: TimelineScope, first: number, last: number, markers: boolean) {
   const { owner, birthday, offset, revision } = scope;
   const key = [owner, birthday, offset, revision, first, last, markers].join(':');
   const [errorKey, setErrorKey] = useState('');
