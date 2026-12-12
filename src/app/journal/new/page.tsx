@@ -17,9 +17,9 @@ export default async function NewJournal({ searchParams }: {
     const {data,error}=await db.from('trial_drafts').select('id,written_on,guided,active,content')
       .eq('user_id',profile.id).order('active',{ascending:false}).order('written_on',{ascending:false}).order('id');
     if (error) throw Error('暂时无法读取注册时的草稿。');
-    if (data.length) return <RegistrationDrafts owner={profile.id} birthdate={profile.birthdate} journalOrigin={profile.journalOrigin}
+    if (data.length) return <RegistrationDrafts owner={profile.id} birthdate={profile.birthdate} journalOrigin={profile.journalOrigin} display={profile.atlasDisplay}
       drafts={data} day={day} guided={guided} chosen={params.draft} />;
   }
   return <JournalEditor key={`${profile.id}:${day}:${guided}`} owner={profile.id}
-    birthdate={profile.birthdate} journalOrigin={profile.journalOrigin} day={day} guided={guided} />;
+    birthdate={profile.birthdate} journalOrigin={profile.journalOrigin} display={profile.atlasDisplay} day={day} guided={guided} />;
 }

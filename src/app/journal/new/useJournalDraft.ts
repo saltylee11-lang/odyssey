@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 
+import { draftKey } from "@/lib/draft-index";
 import { mirrorTrialDraft } from "@/lib/trial-draft-copies";
 import { assertTrialWritable } from "@/lib/trial-binding";
 import { trialOwner } from "@/lib/trial-journal";
@@ -23,7 +24,7 @@ export function useJournalDraft(owner: string, birthday: string, journalOrigin: 
   const saved = useRef<string | null>(null);
   const separate = useRef(false);
   const key = useRef("");
-  const activeKey = seed ? `odyssey:draft:${owner}:registration:${seed.id}` : `odyssey:draft:${owner}:${guided ? "guided" : "journal"}:active`;
+  const activeKey = seed ? `odyssey:draft:${owner}:registration:${seed.id}` : draftKey(owner, guided);
 
   const offset = journalDayOffset(birthday, journalOrigin);
   const storageDay = day === null ? null : day + offset;
@@ -49,7 +50,11 @@ export function useJournalDraft(owner: string, birthday: string, journalOrigin: 
         state.current = value;
         setDraft(value);
         setStatus(separate.current ? "conflict" : saved.current || seed ? "stored" : "empty");
-      } catch { setStatus("unavailable"); }
+      } catch {
+        // Preserve unreadable originals. New text may only go to a separate tab copy.
+        separate.current = true;
+        setStatus("unavailable");
+      }
       key.current = keyFor(selected);
       setDay(selected - offset);
     });

@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
+import { useLocalDay } from "@/hooks/useLocalDay";
+import { dateOf, dayOf, journalDayLabel } from "@/lib/journal-date";
+import { displayDay } from "@/lib/calendar/display";
+import type { DateDisplay } from "@/lib/calendar/lunar";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createEntry, createEntryWithAI } from "@/actions/journal";
@@ -22,10 +26,8 @@ import { characterCount } from "@/lib/writing-count";
 import { readJournalKey, subscribeKey } from "@/lib/journal-key";
 import { trialOwner, newTrialEntry } from "@/lib/trial-journal";
 
-const prompt = "芒格说我们每个人应该启用内部积分牌，它的分数只能由你自己填写，你的分数是你的好奇心、你的求知欲、你内心的平静、你拥有的深度关系、你帮助过的人、以及你是否忠于自己的原则，你活着是为了取悦你自己，为了成为一个你自己尊敬的人。";
-
-export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day: target, guided, seed, draftLinks }: {
-  owner: string; birthdate: string; journalOrigin?: string; day: number | null; guided: boolean; seed?: ImportedDraft; draftLinks?: ReactNode;
+export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day: target, display = "solar", guided, seed, draftLinks }: {
+  owner: string; birthdate: string; journalOrigin?: string; day: number | null; guided: boolean; display?:DateDisplay; seed?: ImportedDraft; draftLinks?: ReactNode;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -40,7 +42,12 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
   const { content, messages, reply, summary } = draft;
   const conversation = guided || messages.length > 0;
   const text = [content, ...messages.filter(m => m.role === "user").map(m => m.content), reply].filter(Boolean).join("\n\n");
-  const ready = day !== null && !busy;
+  const local = useLocalDay();
+  const today = local ? dayOf(birthdate, parseISO(local)) : null;
+  const date = day === null ? "" : dateOf(birthdate, day);
+  const ready = !!date && !busy;
+  const writeToday = base + "/journal/new?day=" + today + (guided ? "&mode=guided" : "");
+  const timeline = base + "/timeline" + (day === null ? "" : "?day=" + day);
   const active = useRef(false);
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
 
@@ -69,7 +76,7 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
   }, [guided, apiKey, ready, status]);
 
   async function save() {
-    if (day === null || !text.trim() || lock.current) return;
+    if (!ready || day === null || !text.trim() || lock.current) return;
     lock.current = true;
     setBusy("save");
     setError("");
@@ -83,9 +90,14 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
       else {
         clearSaved();
         if (seed) {
-          const {error} = await createClient().from('trial_drafts').delete().eq('id',seed.id).eq('user_id',owner);
-          toast(error ? "日记已保存，注册时的草稿副本仍保留。" : "记录已保存", error ? "info" : "success");
-        } else toast("记录已保存", "success");
+          try {
+            const {error} = await createClient().from('trial_drafts').delete().eq('id',seed.id).eq('user_id',owner);
+            if (error) throw error;
+            toast("日记已保存", "success");
+          } catch {
+            toast("日记已保存，注册时的草稿副本仍保留。", "info");
+          }
+        } else toast(trial ? "日记已保存到本机" : "日记已保存到账号", "success");
       }
       router.replace(`${base}/journal/${entry.id}`);
     } catch { setError("保存失败，文字还在这里，可以再试一次。"); lock.current = false; setBusy(""); }
@@ -95,19 +107,38 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
     paper.current?.insertText(format(new Date(), "yyyy-MM-dd HH:mm:ss"));
   }
 
-  const draftNotice = <span className="draft-status" title="草稿保存在当前浏览器" role="status">{status === "stored" ? "已保存"
-    : status === "unavailable" ? "本机暂存失败" : status === "conflict" ? "此标签页已单独暂存" : ""}</span>;
+  const draftNotice = <span className="draft-status" data-state={status} role="status">
+    {status === "stored" ? (seed && seed.content === draft ? "已打开同步的草稿" : "草稿已暂存本机") : status === "unavailable" ? "无法暂存，离开前请保存日记"
+      : status === "conflict" ? "另一个页面也在编辑，这份草稿暂存在当前标签页" : status === "loading" ? "正在读取草稿…" : "草稿自动暂存本机"}
+  </span>;
 
-  return <main className="flex-1 flex flex-col p-6 pb-24 max-w-lg mx-auto w-full">
-    <PageHeader title={guided ? "深入对话" : "航海日志"} />
+  useEffect(() => {
+    if (status !== "unavailable" && status !== "conflict") return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [status]);
+
+  return <main className="journal-compose flex-1 flex flex-col p-6 pb-24 max-w-lg mx-auto w-full"
+    onKeyDown={event => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+        event.preventDefault();
+        void save();
+      }
+    }}>
+    <PageHeader title={guided ? "深入对话" : "航海日志"} backHref={base+"/dashboard"} backLabel="回到当下" />
     {draftLinks}
-    {day !== null && (target !== null || day !== differenceInCalendarDays(new Date(), parseISO(birthdate)) + 1) &&
-      <p className="text-xs text-slate-400 text-center -mt-2 mb-3">记录在第 {day} 天</p>}
+    {day !== null && !date && <p className="form-error" role="alert">这个日期超出了日记范围。<Link href={writeToday}>回到今天</Link></p>}
+    {date && day !== null && <div className="compose-day">
+      <time dateTime={date}>{displayDay(parseISO(date),display,undefined,day === today ? "今天" : "")}</time>
+      <Link href={timeline}>{journalDayLabel(day)} ↗</Link>
+    </div>}
+    {date && today !== null && day !== today && <p className="other-day">正在为另一天写日记。<Link href={writeToday}>去写今天</Link></p>}
     {!guided && <div className="writing-paper" data-moment={draft.moment}>
-      <div className="paper-meta"><span>思考、等待、斋戒</span><span>{characterCount(content)} 字</span></div>
+      <div className="paper-meta">{draftNotice}<span>{characterCount(content)} 字</span></div>
       <JournalField controlsRef={paper} aria-label="日记正文" value={content} readOnly={!ready}
-        onChange={content => update({ content })} placeholder={prompt} />
-      <div className="paper-tools">{draftNotice}<MomentButtons value={draft.moment} disabled={!ready} onChange={moment=>update({moment})} /><button type="button" disabled={!ready} onClick={stamp}>
+        onChange={content => update({ content })} placeholder={day === today ? "今天，想记住哪一个瞬间？" : "关于这一天，你还记得什么？"} />
+      <div className="paper-tools"><MomentButtons value={draft.moment} disabled={!ready} onChange={moment=>update({moment})} /><button type="button" disabled={!ready} onClick={stamp}>
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 5.5v5l3 1.5" /></svg>时间戳
       </button></div>
     </div>}
@@ -118,15 +149,19 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
     {conversation && <Textarea grow glass className="mt-3 min-h-20" aria-label="对话回应" readOnly={!ready}
       value={reply} onChange={e=>update({ reply:e.target.value })} placeholder="继续写下你的回应…" />}
     {guided && draftNotice}
-    <div className="flex gap-3 mt-3">
-      <Button onClick={save} disabled={!ready || !text.trim()} className="flex-1">{busy === "save" ? "保存中…" : guided ? "保存对话" : "保存记录"}</Button>
+    <div className="compose-actions flex gap-3 mt-3">
+      <Button aria-keyshortcuts="Meta+Enter Control+Enter" onClick={save} disabled={!ready || !text.trim()} className="flex-1">{busy === "save" ? "保存中…" : guided ? "保存对话" : "保存日记"}</Button>
       {apiKey && <Button variant="secondary" onClick={chat} disabled={!ready || (messages.length ? !reply.trim() : !guided && !content.trim())}>
         {busy === "chat" ? "思考中…" : messages.length ? "发送" : "智能对话"}
       </Button>}
     </div>
     {guided && !apiKey && <Link href={base+"/settings#ai"} className="guided-link mt-4">去设置密钥 →</Link>}
-    {guided && <Link href={target ? `/journal/new?day=${target}` : "/journal/new"} className="guided-link mt-4">回到航海日志</Link>}
-    <Link href={base+"/timeline"} className="text-center text-sm text-slate-500 hover:text-slate-700 mt-4 py-3">返回今天</Link>
+    {guided && <Link href={day !== null ? `${base}/journal/new?day=${day}` : base+"/journal/new"} className="guided-link mt-4">回到航海日志</Link>}
+    {apiKey && <p className="ai-note">使用智能对话时，正文与对话内容会发送给 DeepSeek。</p>}
+    {!guided && <div className="compose-footer">
+      <Link href={timeline}>查看当天记录</Link>
+      <span>⌘ / Ctrl + Enter 保存</span>
+    </div>}
     {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
   </main>;
 }
