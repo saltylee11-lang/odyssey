@@ -168,8 +168,6 @@ main.max-w-lg { max-width: 740px; padding-top: 36px; }
 }
 .writing-paper .journal-input-wrap { min-height: clamp(250px,32svh,420px); }
 .journal-input-prompt { align-self: start; pointer-events: none; user-select: none; color: #657174; padding: 8px 2px; font-size: 16px; line-height: 1.65; }
-.paper-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
-.writing-paper .paper-meta { margin-bottom: 14px; }
 .growing-textarea { display: block; field-sizing: content; resize: none; overflow-y: hidden; flex-shrink: 0; }
 .paper-tools { border-top: 1px solid #dce1da; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .paper-tools button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 4px; font-size: 13px; color: var(--muted); }
@@ -203,7 +201,6 @@ main.max-w-lg { max-width: 740px; padding-top: 36px; }
 .calendar-notes [data-kind=work] { color: #81452f; background: #f4e7df; }
 
 
-.draft-status { line-height: 1.5; color: var(--muted); font-size: 12px; }
 .entry-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: 14px; border-top: 1px solid var(--line); }
 .entry-tools > * { display: inline-flex; min-height: 44px; align-items: center; font-size: 14px; }
 .entry-tools > :is(button, a):hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -221,11 +218,8 @@ body [data-moment] { background: var(--moment-bg); border-color: var(--moment-li
 .moment-buttons [data-tone=blue]::before { background: #7794b7; }
 .moment-buttons [aria-pressed=true] { background: #ffffffa8; box-shadow: inset 0 0 0 1px var(--moment-line); color: var(--moment-ink); }
 .paper-tools { flex-wrap: wrap; gap: 0 6px; }
-.paper-tools .draft-status { margin-right: auto; }
 .paper-tools .moment-buttons button { gap: 0; padding-inline: 6px; }
 @media(max-width:420px) {
- .paper-tools .draft-status { flex: 1 0 100%; }
- .paper-tools .draft-status:not(:empty) { padding-top: 6px; }
  .paper-tools .moment-buttons { margin-right: auto; }
 }
 

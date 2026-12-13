@@ -11,7 +11,6 @@ import type { BirthdayCalendar } from "@/lib/calendar/lunar";
 import { beginRegistration, readBinding, setBinding } from "@/lib/trial-binding";
 import { saveTrialBirthday, saveTrialSetting, trialProfile } from "@/lib/trial-journal";
 import { Brand } from "@/components/ui/Brand";
-import { ArrowUpRight } from "@/components/ui/ArrowUpRight";
 
 
 export default function Home() {
@@ -187,27 +186,31 @@ export default function Home() {
     }
   }
 
+  function openAccount(nextMode: "login" | "register") {
+    setMode(nextMode);
+    setError("");
+    setNotice("");
+    dialog.current?.showModal();
+  }
+
   const registering = mode === "register";
   const latestBirthday = shanghaiDate();
 
   return (
     <main className="night-sea">
-      <Image src="/moonlit-sea.webp" alt="海天交界处，一叶小舟停在月光的倒影旁。" fill sizes="100vw" preload unoptimized className="sea-image" />
-      <header className="sea-masthead">
-        <Brand />
-        <button className="cover-login" onClick={() => {
-          setMode("login"); setError(""); dialog.current?.showModal();
-        }}>账号登录 <ArrowUpRight /></button>
-      </header>
+      <div className="sea-art">
+        <Image src="/moonlit-sea.webp" alt="海天交界处，一叶小舟停在月光的倒影旁。" fill sizes="100vw" preload unoptimized className="sea-image" />
+      </div>
+      <header className="sea-masthead"><Brand /></header>
       <section className="sea-entry">
         <h1 lang="en">Odyssey</h1>
         <p>在这里，和自己待一会儿。</p>
-        <div className="cover-actions">
-          {synced ? <button className="open-journal" onClick={() => dialog.current?.showModal()}>打开日记本 <ArrowUpRight /></button>
-            : <Link className="open-journal" href="/trial/dashboard" prefetch={false}>{trialName ? "继续本机日记" : "免注册试写"} <ArrowUpRight /></Link>}
-          {!synced && <button className="cover-register" onClick={()=>{
-            setMode(waitingEmail ? "login" : "register"); setError(""); dialog.current?.showModal();
-          }}>{waitingEmail ? "登录并同步" : trialName ? "注册并同步" : "注册账号"}</button>}
+        <div className="cover-actions" role="group" aria-label="进入日记本">
+          <button type="button" onClick={() => openAccount("login")}>{waitingEmail ? "登录并同步" : "账号登录"}</button>
+          {!synced && <Link href="/trial/dashboard" prefetch={false}>{trialName ? "继续本机日记" : "免注册试写"}</Link>}
+          {!synced && !waitingEmail && <button type="button" onClick={() => openAccount("register")}>
+            {trialName ? "注册并同步" : "注册账号"}
+          </button>}
         </div>
       </section>
       <footer className="cover-verse">飘风不终朝，骤雨不终日。</footer>
