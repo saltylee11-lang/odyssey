@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { format, parseISO } from "date-fns";
 import { useLocalDay } from "@/hooks/useLocalDay";
-import { dateOf, dayOf, journalDayLabel } from "@/lib/journal-date";
+import { dateOf, dayOf } from "@/lib/journal-date";
 import { displayDay } from "@/lib/calendar/display";
 import type { DateDisplay } from "@/lib/calendar/lunar";
 import { useRouter } from "next/navigation";
@@ -107,10 +107,8 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
     paper.current?.insertText(format(new Date(), "yyyy-MM-dd HH:mm:ss"));
   }
 
-  const draftNotice = <span className="draft-status" data-state={status} role="status">
-    {status === "stored" ? (seed && seed.content === draft ? "已打开同步的草稿" : "草稿已暂存本机") : status === "unavailable" ? "无法暂存，离开前请保存日记"
-      : status === "conflict" ? "另一个页面也在编辑，这份草稿暂存在当前标签页" : status === "loading" ? "正在读取草稿…" : "草稿自动暂存本机"}
-  </span>;
+  const draftWarning = status === "unavailable" ? "无法暂存，离开前请保存日记"
+    : status === "conflict" ? "另一个页面也在编辑，这份草稿暂存在当前标签页" : "";
 
   useEffect(() => {
     if (status !== "unavailable" && status !== "conflict") return;
@@ -121,7 +119,7 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
 
   return <main className="journal-compose flex-1 flex flex-col p-6 pb-24 max-w-lg mx-auto w-full"
     onKeyDown={event => {
-      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
         event.preventDefault();
         void save();
       }
@@ -131,16 +129,20 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
     {day !== null && !date && <p className="form-error" role="alert">这个日期超出了日记范围。<Link href={writeToday}>回到今天</Link></p>}
     {date && day !== null && <div className="compose-day">
       <time dateTime={date}>{displayDay(parseISO(date),display,undefined,day === today ? "今天" : "")}</time>
-      <Link href={timeline}>{journalDayLabel(day)} ↗</Link>
     </div>}
     {date && today !== null && day !== today && <p className="other-day">正在为另一天写日记。<Link href={writeToday}>去写今天</Link></p>}
     {!guided && <div className="writing-paper" data-moment={draft.moment}>
-      <div className="paper-meta">{draftNotice}<span>{characterCount(content)} 字</span></div>
       <JournalField controlsRef={paper} aria-label="日记正文" value={content} readOnly={!ready}
         onChange={content => update({ content })} placeholder={day === today ? "今天，想记住哪一个瞬间？" : "关于这一天，你还记得什么？"} />
-      <div className="paper-tools"><MomentButtons value={draft.moment} disabled={!ready} onChange={moment=>update({moment})} /><button type="button" disabled={!ready} onClick={stamp}>
-        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 5.5v5l3 1.5" /></svg>时间戳
-      </button></div>
+      <div className="paper-tools">
+        <MomentButtons value={draft.moment} disabled={!ready} onChange={moment=>update({moment})} />
+        <div className="paper-end">
+          <button type="button" disabled={!ready} onClick={stamp}>
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5" /><path d="M10 5.5v5l3 1.5" /></svg>时间戳
+          </button>
+          <span className="paper-count">{characterCount(content)} 字</span>
+        </div>
+      </div>
     </div>}
     {messages.map((m,i) => <div className="dialogue mt-3" data-role={m.role} key={i}>
       <p className="text-xs text-slate-400 mb-1">{m.role === "assistant" ? "深处的回声" : "你"}</p>
@@ -148,7 +150,7 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
     </div>)}
     {conversation && <Textarea grow glass className="mt-3 min-h-20" aria-label="对话回应" readOnly={!ready}
       value={reply} onChange={e=>update({ reply:e.target.value })} placeholder="继续写下你的回应…" />}
-    {guided && draftNotice}
+    {draftWarning && <p className="draft-warning" role="alert">{draftWarning}</p>}
     <div className="compose-actions flex gap-3 mt-3">
       <Button aria-keyshortcuts="Meta+Enter Control+Enter" onClick={save} disabled={!ready || !text.trim()} className="flex-1">{busy === "save" ? "保存中…" : guided ? "保存对话" : "保存日记"}</Button>
       {apiKey && <Button variant="secondary" onClick={chat} disabled={!ready || (messages.length ? !reply.trim() : !guided && !content.trim())}>
