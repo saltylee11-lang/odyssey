@@ -107,3 +107,56 @@ test("Trial save, edit, export, restore and duplicate prevention round trip",asy
   globalThis.localStorage.setItem("odyssey:trial:binding",JSON.stringify({phase:"done"}));
   assert.throws(()=>newTrialEntry("不能覆盖",[],7,birth,"",[]),/正在转入/);
 });
+
+const { journalInputEvents } = load("components/ui/journal-ime");
+
+function simulate(handlers, type, timeStamp, options = {}) {
+  let prevented = false;
+  let stopped = false;
+  const handled = handlers[type](null, {
+    timeStamp, key: "Enter", code: "Enter", keyCode: 13,
+    preventDefault() { prevented = true; },
+    stopPropagation() { stopped = true; },
+    ...options,
+  });
+  return {handled, prevented, stopped};
+}
+
+test("IME confirmation keeps the letters without splitting or saving the journal", () => {
+  const h = journalInputEvents();
+  simulate(h, "compositionstart", 10);
+  assert.deepEqual(simulate(h, "keydown", 40, {isComposing:true, keyCode:229, metaKey:true}),
+    {handled:true, prevented:false, stopped:true});
+  simulate(h, "compositionend", 42, {data:"abc"});
+  assert.equal(simulate(h, "beforeinput", 43, {inputType:"insertText"}).prevented, false);
+  assert.equal(simulate(h, "beforeinput", 44, {inputType:"insertParagraph"}).prevented, true);
+  simulate(h, "keyup", 47);
+  assert.equal(simulate(h, "keydown", 50).handled, false);
+});
+
+test("An end-before-keydown IME consumes the confirming Return only", () => {
+  const h = journalInputEvents();
+  simulate(h, "compositionstart", 0);
+  simulate(h, "compositionend", 20, {data:"abc"});
+  assert.deepEqual(simulate(h, "keydown", 21), {handled:true, prevented:true, stopped:true});
+  assert.equal(simulate(h, "keydown", 44).handled, false);
+  assert.equal(simulate(h, "beforeinput", 45, {inputType:"insertParagraph"}).prevented, false);
+  simulate(h, "compositionend", 50);
+  simulate(h, "keyup", 53, {key:" ",code:"Space"});
+  assert.equal(simulate(h, "keydown", 60).handled, false);
+});
+
+test("Normal Return, Shift+Return and save shortcuts survive IME use", () => {
+  const h = journalInputEvents();
+  simulate(h, "compositionend", 0);
+  for (const keys of [{},{shiftKey:true},{ctrlKey:true},{metaKey:true}]) {
+    assert.deepEqual(simulate(h, "keydown", 120, keys), {handled:false, prevented:false, stopped:false});
+  }
+  simulate(h, "compositionstart", 130);
+  assert.equal(simulate(h, "beforeinput", 133, {inputType:"insertCompositionText"}).prevented, false);
+  assert.equal(simulate(h, "beforeinput", 134, {inputType:"insertLineBreak"}).prevented, true);
+  simulate(h, "blur", 135);
+  assert.equal(simulate(h, "keydown", 136).handled, false);
+  assert.equal(simulate(h, "keydown", 146, {key:"Process",code:"Enter",keyCode:229}).handled, true);
+  assert.equal(simulate(journalInputEvents(), "keydown", 147).handled, false);
+});
