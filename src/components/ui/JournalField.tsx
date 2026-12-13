@@ -4,6 +4,7 @@ import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { Schema, Slice, type Node as DocumentNode } from 'prosemirror-model';
 import { EditorState } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
+import { journalInputEvents } from './journal-ime';
 import { baseKeymap, splitBlock } from 'prosemirror-commands';
 import { keymap } from 'prosemirror-keymap';
 import { history, redo, undo } from 'prosemirror-history';
@@ -52,6 +53,7 @@ export function JournalField({ value, onChange, readOnly = false, autoFocus, pla
   useLayoutEffect(() => {
     const view = new EditorView(host.current!, {
       state: EditorState.create({ schema, doc: fromText(initial.current.value), plugins }),
+      handleDOMEvents: journalInputEvents(),
       clipboardTextSerializer: slice => slice.content.textBetween(0, slice.content.size, '\n'),
       // The paragraph breaks on screen must round-trip as the same plain text in drafts and backups.
       handlePaste(view, event) {
