@@ -16,7 +16,6 @@ import { JournalText } from "@/components/JournalText";
 import { JournalField, type JournalFieldHandle } from "@/components/ui/JournalField";
 import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
-import { createClient } from "@/lib/auth/client";
 import type { ReactNode } from "react";
 import { useJournalDraft, type ImportedDraft } from "./useJournalDraft";
 
@@ -91,6 +90,7 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
         clearSaved();
         if (seed) {
           try {
+            const { createClient } = await import("@/lib/auth/client");
             const {error} = await createClient().from('trial_drafts').delete().eq('id',seed.id).eq('user_id',owner);
             if (error) throw error;
             toast("日记已保存", "success");
@@ -124,7 +124,7 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
         void save();
       }
     }}>
-    <PageHeader title={guided ? "深入对话" : "航海日志"} backHref={base+"/dashboard"} backLabel="回到当下" />
+    <PageHeader title={guided ? "深入对话" : "航行日记"} backHref={base+"/dashboard"} backLabel="回到此刻" />
     {draftLinks}
     {day !== null && !date && <p className="form-error" role="alert">这个日期超出了日记范围。<Link href={writeToday}>回到今天</Link></p>}
     {date && day !== null && <div className="compose-day">
@@ -158,7 +158,7 @@ export function JournalEditor({ owner, birthdate, journalOrigin = birthdate, day
       </Button>}
     </div>
     {guided && !apiKey && <Link href={base+"/settings#ai"} className="guided-link mt-4">去设置密钥 →</Link>}
-    {guided && <Link href={day !== null ? `${base}/journal/new?day=${day}` : base+"/journal/new"} className="guided-link mt-4">回到航海日志</Link>}
+    {guided && <Link href={day !== null ? `${base}/journal/new?day=${day}` : base+"/journal/new"} className="guided-link mt-4">回到航行日记</Link>}
     {apiKey && <p className="ai-note">使用智能对话时，正文与对话内容会发送给 DeepSeek。</p>}
     {!guided && <div className="compose-footer">
       <Link href={timeline}>查看当天记录</Link>
