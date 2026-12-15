@@ -1,8 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { readBinding } from '@/lib/trial-binding';
-import { transferTrial } from '@/lib/trial-transfer';
-import { createClient } from '@/lib/auth/client';
 
 export function TrialSync({source,owner,email}: {source:string;owner:string;email:string}) {
   const [text,setText] = useState('');
@@ -13,6 +11,7 @@ export function TrialSync({source,owner,email}: {source:string;owner:string;emai
     async function run() {
       const local=readBinding();
       if (local?.source !== source || local.email !== email.toLowerCase()) {
+        const { createClient } = await import('@/lib/auth/client');
         const {data,error}=await createClient().from('trial_registrations').select('completed_at').eq('user_id',owner).eq('source',source).maybeSingle();
         if (error) throw Error('暂时无法核对试用同步状态。');
         if (live && data && !data.completed_at) setText('请在原来写试用日记的浏览器登录这个账号，即可自动同步。');
@@ -26,6 +25,7 @@ export function TrialSync({source,owner,email}: {source:string;owner:string;emai
         return;
       }
       if (live) setText('正在把本地日记同步到这个账号…');
+      const { transferTrial } = await import('@/lib/trial-transfer');
       await transferTrial(local,owner);
       if (live) {
         sessionStorage.setItem('odyssey:transfer-notice:'+source,'1');

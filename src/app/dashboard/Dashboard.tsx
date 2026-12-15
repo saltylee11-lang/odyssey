@@ -19,7 +19,7 @@ export function Dashboard({ profile, entries, trial = false, revision }: {
   const base = trial ? "/trial" : "";
   return (
     <main className="today-page">
-      <header className="today-heading"><h1>当下</h1>{profile && <Link href={base+"/settings"} className="owner-link" aria-label={`打开 ${profile.name} 的个人设置`}><Avatar name={profile.name} photo={profile.avatar} /><span>{profile.name} 的日记本</span></Link>}</header>
+      <header className="today-heading"><h1>此刻</h1>{profile && <Link href={base+"/settings"} className="owner-link" aria-label={`打开 ${profile.name} 的个人设置`}><Avatar name={profile.name} photo={profile.avatar} /><span>{profile.name} 的日记本</span></Link>}</header>
       <section className="today-cover">
         <div className="today-text">
           <p className="day-label">{trial && !profile?.hasBirthday ? "这本日记的" : "今天，是在地球漂泊的"}</p>
