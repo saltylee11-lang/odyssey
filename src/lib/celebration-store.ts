@@ -1,6 +1,5 @@
 'use client';
 import { assertTrialWritable } from './trial-binding';
-import { createClient } from './auth/client';
 import { trialOwner } from './trial-journal';
 import { validCelebration, type Celebration } from './celebrations';
 
@@ -23,6 +22,7 @@ export async function readCelebrations(owner: string): Promise<Celebration[]> {
       return raw ? [JSON.parse(raw) as Celebration] : [];
     });
   }
+  const { createClient } = await import('./auth/client');
   const db = createClient(), events: Celebration[] = [];
   for (;;) {
     let query = db.from('celebrations').select(columns).eq('user_id', owner).order('id').limit(500);
@@ -50,6 +50,7 @@ export async function changeCelebration(owner: string, prior: Celebration | null
     if (navigator.locks) await navigator.locks.request(key, save);
     else save();
   } else {
+    const { createClient } = await import('./auth/client');
     const table = createClient().from('celebrations');
     const result = prior
       ? await (next ? table.update(next) : table.delete()).eq('id', id).eq('user_id', owner).eq('revision', prior.revision).select('id')
