@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getProfile, saveAvatar, updateBirthdate, updateProfile } from '@/actions/profile';
 import { getAllEntries, refreshAfterImport } from '@/actions/journal';
-import { createClient } from '@/lib/auth/client';
 import { prepareAvatar } from '@/lib/avatar';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
@@ -21,6 +20,11 @@ import { saveTrialBirthday, saveTrialSetting, trialBackup, trialEntries } from '
 import { journalKeyName, readJournalKey, subscribeKey } from '@/lib/journal-key';
 import { Recommend } from './Recommend';
 import styles from './settings.module.css';
+
+async function accountClient() {
+  const { createClient } = await import('@/lib/auth/client');
+  return createClient();
+}
 
 type Profile = NonNullable<Awaited<ReturnType<typeof getProfile>>>;
 export function Settings({ profile, entryCount, version, trial = false, hasBirthday = true }: { trial?: boolean; hasBirthday?: boolean; profile: Profile; entryCount: number | null; version: string }) {
@@ -105,7 +109,7 @@ export function Settings({ profile, entryCount, version, trial = false, hasBirth
           setPreview(await previewTrialImport(data));
         } else {
           const { previewImport } = await import('@/lib/journal-import');
-          setPreview(await previewImport(createClient(), data, profile));
+          setPreview(await previewImport(await accountClient(), data, profile));
         }
         setDataNote('');
       } catch (error) { setDataNote(error instanceof SyntaxError ? '文件无法读取，请选择 JSON 备份。' : error instanceof Error ? error.message : '读取失败。'); }
@@ -120,7 +124,7 @@ export function Settings({ profile, entryCount, version, trial = false, hasBirth
       setDataNote('已生成备份，共 '+entries.length+' 篇日记。');
       return;
     }
-    const db = createClient();
+    const db = await accountClient();
     const entries = await getAllEntries(profile.birthdate);
     const { id, email, birthdate, name } = profile;
     const when = downloadBackup({ profile: { id, email, birthdate, name }, entries });
@@ -191,7 +195,7 @@ export function Settings({ profile, entryCount, version, trial = false, hasBirth
           try {
             const added = trial
               ? await (await import('@/lib/trial-import')).confirmTrialImport(preview)
-              : await (await import('@/lib/journal-import')).confirmImport(createClient(),preview);
+              : await (await import('@/lib/journal-import')).confirmImport(await accountClient(),preview);
             setDataNote('已新增 '+added+' 篇，跳过 '+(preview.total-added)+' 篇重复记录。');
           } finally { setPreview(null); if (!trial) await refreshAfterImport().catch(()=>router.refresh()); }
         })}>{busy==='confirm'?'正在导入…':'确认导入'}</button>}
@@ -202,7 +206,7 @@ export function Settings({ profile, entryCount, version, trial = false, hasBirth
     <section id="ai" className={styles.section} aria-labelledby="ai-title"><h2 id="ai-title">接入智能</h2><div className={styles.panel}><KeySettings trial={trial} owner={profile.id} /></div></section>
     <Recommend />
     <footer className={styles.footer}><Link href={trial ? "/trial/settings/versions" : "/settings/versions"} aria-label={`查看版本更新记录，当前 v${version}`}>奥德赛 · v{version}</Link>{trial ? <Link href="/?trial=register" prefetch={false}>注册并同步日记</Link> : <button disabled={!!busy} onClick={() => run('logout', async () => {
-      const { error } = await createClient().auth.signOut({ scope: 'local' });
+      const { error } = await (await accountClient()).auth.signOut({ scope: 'local' });
       if (error) throw Error('退出失败，请重试。');
       try {
         localStorage.removeItem(journalKeyName(false,profile.id)); localStorage.removeItem('odyssey_api_key');
