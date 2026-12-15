@@ -157,35 +157,43 @@ export async function refreshAfterImport() {
   revalidatePath("/settings");
 }
 
-export async function getEntries(limit = 20, offset = 0) {
-  const [{ db }, { userId, offset: dayOffset, birthdate }] = await Promise.all([getReader(), journalDates()]);
-  const { data, error } = await db
-    .from("journal_entries")
-    .select("*")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .range(offset, offset + limit - 1);
+const entryFields = "id,user_id,content,summary,tags,day_number,created_at";
 
+// Verify the owner first. Calendar conversion needs the profile, the database filter does not.
+async function readerForEntries() {
+  const { db, user } = await getReader();
+  if (!user) throw new Error("未登录");
+  return { db, userId: user.id };
+}
+
+export async function getEntries(limit = 20, offset = 0) {
+  const { db, userId } = await readerForEntries();
+  const [dates, { data, error }] = await Promise.all([
+    journalDates(),
+    db.from("journal_entries").select(entryFields).eq("user_id", userId)
+      .order("created_at", { ascending: false }).range(offset, offset + limit - 1),
+  ]);
   if (error) throw new Error(error.message);
-  return (data ?? []).map(row => mapEntry(row, dayOffset, birthdate));
+  return (data ?? []).map(row => mapEntry(row, dates.offset, dates.birthdate));
 }
 
 export async function getAllEntries(backupBirthdate?: string) {
-  const dates = await journalDates();
-  const userId = dates.userId;
+  const { db, userId } = await readerForEntries();
+  function page(cursor?: string) {
+    const query = db.from("journal_entries").select(entryFields).eq("user_id", userId).order("id").limit(500);
+    return cursor ? query.gt("id", cursor) : query;
+  }
+  const [dates, first] = await Promise.all([journalDates(), page()]);
   const birthdate = backupBirthdate ?? dates.birthdate;
   const dayOffset = journalDayOffset(birthdate, dates.origin);
-  const db = await getSupabaseServer();
   const entries: ReturnType<typeof mapEntry>[] = [];
-  let cursor: string | undefined;
-  while (true) {
-    let query = db.from("journal_entries").select("*").eq("user_id", userId).order("id").limit(500);
-    if (cursor) query = query.gt("id", cursor);
-    const { data, error } = await query;
-    if (error) throw new Error(error.message);
-    entries.push(...data.map(row => mapEntry(row, dayOffset, birthdate)));
-    if (data.length < 500) break;
-    cursor = data[data.length - 1].id;
+  let batch = first;
+  for (;;) {
+    if (batch.error) throw new Error(batch.error.message);
+    const rows = batch.data;
+    entries.push(...rows.map(row => mapEntry(row, dayOffset, birthdate)));
+    if (rows.length < 500) break;
+    batch = await page(rows[rows.length - 1].id);
   }
   return entries.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
@@ -205,26 +213,19 @@ export async function getEntry(id: string) {
 }
 
 export async function getEntryWithMessages(id: string) {
-  const { userId, offset: dayOffset, birthdate, display } = await journalDates();
-  const supabase = await getSupabaseServer();
-  const { data: entry, error } = await supabase
-    .from("journal_entries")
-    .select("*")
-    .eq("id", id)
-    .eq("user_id", userId)
-    .single();
-
+  const { db, userId } = await readerForEntries();
+  const [dates, { data: entry, error }] = await Promise.all([
+    journalDates(),
+    db.from("journal_entries")
+      .select(`${entryFields},ai_messages(sequence,role,content)`)
+      .eq("id", id).eq("user_id", userId)
+      .order("sequence", { referencedTable: "ai_messages", ascending: true })
+      .single(),
+  ]);
   if (error && error.code !== "PGRST116") throw new Error("无法读取日记");
   if (!entry) return null;
-
-  const { data: messages, error: messageError } = await supabase
-    .from("ai_messages")
-    .select("*")
-    .eq("entry_id", id)
-    .order("sequence", { ascending: true });
-
-  if (messageError) throw new Error("无法读取对话");
-  return { ...mapEntry(entry, dayOffset, birthdate), birthdate, display, messages: messages ?? [] };
+  const { offset, birthdate, display } = dates;
+  return { ...mapEntry(entry, offset, birthdate), birthdate, display, messages: entry.ai_messages ?? [] };
 }
 
 export async function deleteEntry(id: string) {
