@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { Brand } from "./Brand";
 
 const items = [
-  ["/dashboard", "当下", "当下", "M3 13h18M2 17q2-1.5 5 0t5 0 5 0 5 0M6 13a6 6 0 1 1 12 0M12 2v2M4 5l1.5 1.5M20 5l-1.5 1.5"],
-  ["/journal/new", "航海日志", "写日记", "m14 6 4 4M5 19l1-5L17 3a2.83 2.83 0 0 1 4 4L10 18l-5 1ZM4 22h16"],
+  ["/dashboard", "此刻", "此刻", "M3 13h18M2 17q2-1.5 5 0t5 0 5 0 5 0M6 13a6 6 0 1 1 12 0M12 2v2M4 5l1.5 1.5M20 5l-1.5 1.5"],
+  ["/journal/new", "航行日记", "写日记", "m14 6 4 4M5 19l1-5L17 3a2.83 2.83 0 0 1 4 4L10 18l-5 1ZM4 22h16"],
   ["/timeline", "时间轴", "时间轴", "M3 12h6m6 0h6M4 8v8m16-8v8M12 3v6m0 6v6M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0"],
   ["/search", "航海图", "航海图", "M2 12a10 10 0 1 1 20 0 10 10 0 1 1-20 0Zm15-5-3 7-7 3 3-7Z"],
   ["/celebrations", "庆祝日", "庆祝日", "M7 2v4m10-4v4M3 9h18M5 4h14q2 0 2 2v13q0 2-2 2H5q-2 0-2-2V6q0-2 2-2Zm7 8 .9 2.1L15 15l-2.1.9L12 18l-.9-2.1L9 15l2.1-.9Z"],
@@ -23,7 +23,7 @@ export function BottomNav() {
     {base && <Link className="local-badge" href="/trial/settings">本机试用</Link>}
     <nav aria-label="日记本导航">{items.map(([href, label, short, icon]) => {
       const related = path.startsWith(href + "/") || (href === "/timeline" && path.startsWith("/journal/") && path !== "/journal/new");
-      return <Link key={href} href={base+href} prefetch={href === "/search" ? false : undefined}
+      return <Link key={href} href={base+href}
         aria-current={path === href ? "page" : related ? "location" : undefined}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
         <span className="long-label">{label}</span><span className="short-label">{short}</span>
