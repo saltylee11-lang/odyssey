@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addDays, differenceInCalendarDays, parseISO } from 'date-fns';
-import { createClient } from '@/lib/auth/client';
 
 import { momentPriority } from '@/lib/moments';
 import { trialEntries, trialOwner } from '@/lib/trial-journal';
@@ -20,6 +19,7 @@ async function readRange(scope: Pick<TimelineScope, "owner" | "birthday" | "offs
     const rows = trialEntries(scope.birthday).filter(e => e.dayNumber >= first && e.dayNumber <= last);
     return { days: new Set(rows.map(e=>e.dayNumber)), entries: markers ? [] : rows.map(e=>({...e,created_at:e.createdAt})).sort(orderEntries) };
   }
+  const { createClient } = await import('@/lib/auth/client');
   const db = createClient();
   const birth = parseISO(scope.birthday);
   const start = addDays(birth, first - 1).toISOString(), end = addDays(birth, last).toISOString();
@@ -64,6 +64,7 @@ export function useRange(scope: TimelineScope, first: number, last: number, mark
   const [attempt, retry] = useState(0);
   const [, redraw] = useState(0);
   const visible = records.get(key)?.data;
+  const initialKey = useRef(key);
   useEffect(() => {
     let active = true;
     function load() {
@@ -84,8 +85,8 @@ export function useRange(scope: TimelineScope, first: number, last: number, mark
       target.pending.then(() => { if (active) { setErrorKey(''); redraw(n => n + 1); } })
         .catch(() => { if (active) setErrorKey(key); });
     }
-    // Ignore intermediate ticks during a fling. Cached dates render synchronously.
-    const timer = setTimeout(load, !markers && !visible ? 60 : 0);
+    // Open the initial date immediately. Debounce only uncached dates during a fling.
+    const timer = setTimeout(load, !markers && !visible && initialKey.current !== key ? 60 : 0);
     return () => { active = false; clearTimeout(timer); };
   }, [key, owner, birthday, offset, revision, first, last, markers, attempt, visible]);
   return { data: visible, failed: errorKey === key, retry: () => { setErrorKey(''); retry(n => n + 1); } };
