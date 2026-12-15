@@ -160,3 +160,42 @@ test("Normal Return, Shift+Return and save shortcuts survive IME use", () => {
   assert.equal(simulate(h, "keydown", 146, {key:"Process",code:"Enter",keyCode:229}).handled, true);
   assert.equal(simulate(journalInputEvents(), "keydown", 147).handled, false);
 });
+
+test("Notebook reads start alongside the profile and remain scoped to the verified user", async () => {
+  const queries = [];
+  let releaseProfile;
+  const profile = new Promise(resolve => { releaseProfile = resolve; });
+  const entry = { id: "note", user_id: "reader", content: "test", summary: "", day_number: 9,
+    created_at: "2000-03-08T12:00:00Z", tags: null, ai_messages: [{ sequence: 1, role: "user", content: "hello" }] };
+  const db = { from(table) {
+    const q = { table, filters: {}, select(fields) { this.fields = fields; return this; },
+      eq(k,v) { this.filters[k] = v; return this; }, order() { return this; },
+      range() { return this; }, limit() { return this; }, single() { this.one = true; return this; },
+      then(resolve) { queries.push(this); resolve({ data: this.one ? entry : [entry], error: null }); } };
+    return q;
+  }};
+  const filename = path.resolve(__dirname, "../src/actions/journal.ts");
+  const js = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const api = {};
+  let user = { id: "reader" };
+  const mocks = { "@/lib/db": { getReader: async () => ({ db, user }), getSupabaseServer: async () => db },
+    "./profile": { getProfile: () => profile }, "next/cache": {} };
+  new Function("exports", "require", js)(api, name => mocks[name] ?? (name.startsWith("@/") ? load(name.slice(2)) : require(name)));
+  const pending = Promise.all([api.getEntries(5), api.getEntryWithMessages("note"), api.getAllEntries()]);
+  await new Promise(resolve => setImmediate(resolve));
+  const started = queries.length;
+  releaseProfile({ id: user.id, birthdate: birth, journalOrigin: birth, atlasDisplay: "solar" });
+  const [recent, detail, all] = await pending;
+  assert.equal(started, 3);
+  assert.equal(queries.length, 3);
+  assert.ok(queries.every(q => q.table === "journal_entries" && q.filters.user_id === user.id));
+  assert.ok(queries.some(q => q.filters.id === "note" && q.fields.includes("ai_messages")));
+  assert.deepEqual(detail.messages, entry.ai_messages);
+  assert.equal(recent[0].dayNumber, 9);
+  assert.deepEqual(recent, all);
+  user = null;
+  await assert.rejects(api.getEntryWithMessages("note"));
+  assert.equal(queries.length, 3);
+});
