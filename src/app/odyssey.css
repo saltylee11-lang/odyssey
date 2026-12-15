@@ -232,7 +232,15 @@ body { background: var(--paper); color: var(--ink); }
   .compose-footer span { display: none; }
   .writing-paper { padding: 18px 15px; }
   .writing-paper .journal-input-wrap { min-height: clamp(210px,34svh,380px); }
-  .journal-input.ProseMirror { font-size: 17px; }
+  /* Some mobile editors use the whole line box for the insertion caret.
+     Give empty, wrapped and populated lines the same native font metrics. */
+  .journal-input.ProseMirror, .journal-input-prompt {
+    font: 17px/1.28 -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  .journal-input.ProseMirror { --paragraph-gap: 1.22em; }
+  .journal-input.ProseMirror > p { font: inherit; }
   .paper-tools { row-gap: 2px; }
   .paper-end { gap: 6px; }
   .paper-count { padding-left: 9px; }

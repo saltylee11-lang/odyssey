@@ -6,12 +6,14 @@ import { createClient } from "@/lib/auth/client";
 import Link from "next/link";
 import Image from "next/image";
 import { shanghaiDate } from "@/lib/birthdate";
-import { BirthdayField } from "@/components/BirthdayField";
+import dynamic from "next/dynamic";
 import type { BirthdayCalendar } from "@/lib/calendar/lunar";
 import { beginRegistration, readBinding, setBinding } from "@/lib/trial-binding";
 import { saveTrialBirthday, saveTrialSetting, trialProfile } from "@/lib/trial-journal";
 import { Brand } from "@/components/ui/Brand";
 
+
+const BirthdayField = dynamic(() => import("@/components/BirthdayField").then(m => m.BirthdayField));
 
 export default function Home() {
   const router = useRouter();
@@ -207,7 +209,7 @@ export default function Home() {
         <p>在这里，和自己待一会儿。</p>
         <div className="cover-actions" role="group" aria-label="进入日记本">
           <button type="button" onClick={() => openAccount("login")}>{waitingEmail ? "登录并同步" : "账号登录"}</button>
-          {!synced && <Link href="/trial/dashboard" prefetch={false}>{trialName ? "继续本机日记" : "免注册试写"}</Link>}
+          {!synced && <Link href="/trial/dashboard">{trialName ? "继续本机日记" : "免注册试写"}</Link>}
           {!synced && !waitingEmail && <button type="button" onClick={() => openAccount("register")}>
             {trialName ? "注册并同步" : "注册账号"}
           </button>}
