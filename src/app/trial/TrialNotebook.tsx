@@ -4,9 +4,6 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Dashboard } from '../dashboard/Dashboard';
 import dynamic from 'next/dynamic';
-import { TimelineReader } from '../timeline/TimelineReader';
-import { Atlas } from '../search/Atlas';
-import { frequentWords } from '../search/words';
 import { dailyCounts } from '@/lib/writing-count';
 import { trialProfile, trialEntries, trialOwner, updateTrialEntry, type TrialEntry } from '@/lib/trial-journal';
 
@@ -17,6 +14,8 @@ import pkg from '../../../package.json';
 
 import timeline from '../timeline/timeline.module.css';
 
+const TimelineReader = dynamic(() => import('../timeline/TimelineReader').then(m => m.TimelineReader));
+const Atlas = dynamic(() => import('../search/Atlas').then(m => m.Atlas));
 const JournalEditor = dynamic(() => import('../journal/new/JournalEditor').then(m => m.JournalEditor));
 const JournalDetailView = dynamic(() => import('../journal/JournalDetailView').then(m => m.JournalDetailView));
 
@@ -29,7 +28,8 @@ export function TrialNotebook({ route, day, guided }: { route: string; day: numb
   useEffect(()=>{
     function load() {
       try {
-        const profile = trialProfile(), entries = trialEntries(profile.birthdate);
+        const profile = trialProfile();
+        const entries = route === 'celebrations' ? [] : trialEntries(profile.birthdate);
         profile.firstDay = entries.reduce((first,e)=>Math.min(first,e.dayNumber),profile.firstDay);
         setBook({profile,entries,revision:crypto.randomUUID()});
         setError(false);
@@ -40,7 +40,7 @@ export function TrialNotebook({ route, day, guided }: { route: string; day: numb
     load();
     window.addEventListener('storage',changed); window.addEventListener('odyssey-trial',load);
     return ()=>{ window.removeEventListener('storage',changed); window.removeEventListener('odyssey-trial',load); };
-  },[]);
+  },[route]);
   if (error) return <main className="today-page"><p>浏览器无法读取本地日记本。请检查浏览器存储权限。</p><Link href="/">返回首页</Link></main>;
   if (!book) return <main className="today-page" role="status">正在打开本地日记本…</main>;
   const {profile} = book;
@@ -56,7 +56,9 @@ export function TrialNotebook({ route, day, guided }: { route: string; day: numb
 
 function TrialAtlas({ book }: { book: Book }) {
   const birthday = useMemo(()=>Promise.resolve(book.profile.birthdate),[book.profile.birthdate]);
-  const cloud = useMemo(()=>Promise.resolve({count:book.entries.length,words:frequentWords(book.entries),days:dailyCounts(book.entries,book.profile.birthdate)}),[book]);
+  const cloud = useMemo(() => import('../search/words').then(({ frequentWords }) => ({
+    count: book.entries.length, words: frequentWords(book.entries), days: dailyCounts(book.entries, book.profile.birthdate),
+  })).catch(() => null), [book]);
   return <Atlas hasBirthday={book.profile.hasBirthday} display={book.profile.atlasDisplay} birthday={birthday} cloud={cloud} trialEntries={book.entries}/>;
 }
 
