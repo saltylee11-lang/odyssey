@@ -3,20 +3,39 @@ const singleWords = new Set('家 梦 海 雨 风 雪 花 书 猫 狗 爱 山 酒
 
 export type CloudWord = { text: string; count: number };
 
-export function frequentWords(entries: ReadonlyArray<{ content: string }>): CloudWord[] {
+// Keep all counts until the last page, even words seen only once on a page.
+export function wordCounter() {
   const counts = new Map<string, number>();
-  const segmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' });
-  for (const { content } of entries) {
-    for (const { segment, isWordLike } of segmenter.segment(content)) {
-      if (!isWordLike) continue;
-      const word = segment.toLowerCase();
-      if (stopWords.has(word) || word.length === 1 && !singleWords.has(word)) continue;
-      if (!/\p{L}/u.test(word)) continue;
-      counts.set(word, (counts.get(word) ?? 0) + 1);
+  const alphabetical = new Intl.Collator('zh-CN');
+  const segmenter = typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('zh-CN', { granularity: 'word' }) : null;
+  function addWord(text: string) {
+    const word = text.toLowerCase();
+    if (stopWords.has(word) || word.length === 1 && !singleWords.has(word)) return;
+    if (!/\p{L}/u.test(word)) return;
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  function add(content: string) {
+    if (segmenter) {
+      for (const {segment, isWordLike} of segmenter.segment(content)) {
+        if (isWordLike) addWord(segment);
+      }
+      return;
+    }
+    // Older trial browsers can still count repeated Chinese pairs and Latin words.
+    for (const match of content.matchAll(/\p{Script=Han}+|[\p{L}\p{M}]+/gu)) {
+      const text = match[0];
+      if (!/^\p{Script=Han}/u.test(text)) { addWord(text); continue; }
+      const chars = Array.from(text);
+      if (chars.length === 1) addWord(text);
+      for (let i = 1; i < chars.length; i++) addWord(chars[i-1]+chars[i]);
     }
   }
-  return Array.from(counts, ([text, count]) => ({ text, count }))
-    .filter(word => word.count >= 2)
-    .sort((a, b) => b.count - a.count || a.text.localeCompare(b.text, 'zh-CN'))
-    .slice(0, 48);
+  function top(): CloudWord[] {
+    return Array.from(counts, ([text, count]) => ({ text, count }))
+      .filter(word => word.count >= 2)
+      .sort((a, b) => b.count - a.count || alphabetical.compare(a.text, b.text))
+      .slice(0, 48);
+  }
+  return { add, top };
 }

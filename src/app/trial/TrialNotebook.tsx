@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dashboard } from '../dashboard/Dashboard';
 import dynamic from 'next/dynamic';
-import { dailyCounts } from '@/lib/writing-count';
 import { trialProfile, trialEntries, trialOwner, updateTrialEntry, type TrialEntry } from '@/lib/trial-journal';
 
 import { momentTags } from '@/lib/moments';
@@ -48,18 +47,11 @@ export function TrialNotebook({ route, day, guided }: { route: string; day: numb
   if (route === 'journal/new') return <JournalEditor key={String(day)+String(guided)} owner={trialOwner} birthdate={profile.birthdate} journalOrigin={profile.journalOrigin} display={profile.atlasDisplay} day={day !== null && day >= profile.firstDay ? day : null} guided={guided} />;
   if (route === 'timeline') return <main className={timeline.page}><h1 className="journal-title">时间轴</h1><TimelineReader scope={{owner:trialOwner,birthday:profile.birthdate,display:profile.atlasDisplay,hasBirthday:profile.hasBirthday,birthdayCalendar:profile.birthdayCalendar,firstDay:profile.firstDay,offset:journalDayOffset(profile.birthdate,profile.journalOrigin),revision:book.revision}} /></main>;
   if (route === 'celebrations') return <Celebrations owner={trialOwner} birthday={profile.birthdate} display={profile.atlasDisplay} />;
-  if (route === 'search') return <TrialAtlas book={book}/>;
+  if (route === 'search') return <Atlas hasBirthday={profile.hasBirthday} display={profile.atlasDisplay}
+    birthday={profile.birthdate} trialEntries={book.entries} />;
   if (route === 'settings') return <Settings trial hasBirthday={profile.hasBirthday} profile={profile} entryCount={book.entries.length} version={pkg.version}/>;
   const entry = book.entries.find(e=>route==='journal/'+e.id);
   return entry ? <TrialDetail key={entry.id} entry={entry} profile={profile}/> : <main className="today-page"><p>这条记录在当前浏览器里找不到了。</p><Link href="/trial/timeline">返回时间轴</Link></main>;
-}
-
-function TrialAtlas({ book }: { book: Book }) {
-  const birthday = useMemo(()=>Promise.resolve(book.profile.birthdate),[book.profile.birthdate]);
-  const cloud = useMemo(() => import('../search/words').then(({ frequentWords }) => ({
-    count: book.entries.length, words: frequentWords(book.entries), days: dailyCounts(book.entries, book.profile.birthdate),
-  })).catch(() => null), [book]);
-  return <Atlas hasBirthday={book.profile.hasBirthday} display={book.profile.atlasDisplay} birthday={birthday} cloud={cloud} trialEntries={book.entries}/>;
 }
 
 function TrialDetail({ entry, profile }: { entry: TrialEntry; profile: Book['profile'] }) {

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { saveAtlasDisplay } from '@/actions/profile';
 import { displayLabels, type DateDisplay } from '@/lib/calendar/lunar';
 import { useToast } from '@/components/ui/Toast';
+import { AppearanceSettings } from './AppearanceSettings';
 import styles from './settings.module.css';
 
 export function AtlasDateSettings({ display, onLocalSave }: { display: DateDisplay; onLocalSave?: (mode: DateDisplay) => void }) {
@@ -29,7 +30,9 @@ export function AtlasDateSettings({ display, onLocalSave }: { display: DateDispl
     finally { setBusy(false); }
   }
   return <section className={styles.section} aria-labelledby="display-preferences">
-    <h2 id="display-preferences">显示偏好</h2><div className={styles.panel}><div className={styles.dateControl}>
+    <h2 id="display-preferences">显示偏好</h2><div className={styles.panel}>
+      <AppearanceSettings />
+      <div className={styles.dateControl}>
       <button type="button" className={styles.secondary} disabled={busy} aria-expanded={open}
         onClick={()=>setOpen(!open)}>日期显示</button>
       <span>{displayLabels[display]}</span></div>

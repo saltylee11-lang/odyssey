@@ -10,7 +10,6 @@ import dynamic from "next/dynamic";
 import type { BirthdayCalendar } from "@/lib/calendar/lunar";
 import { beginRegistration, readBinding, setBinding } from "@/lib/trial-binding";
 import { saveTrialBirthday, saveTrialSetting, trialProfile } from "@/lib/trial-journal";
-import { Brand } from "@/components/ui/Brand";
 
 
 const BirthdayField = dynamic(() => import("@/components/BirthdayField").then(m => m.BirthdayField));
@@ -203,19 +202,19 @@ export default function Home() {
       <div className="sea-art">
         <Image src="/moonlit-sea.webp" alt="海天交界处，一叶小舟停在月光的倒影旁。" fill sizes="100vw" preload unoptimized className="sea-image" />
       </div>
-      <header className="sea-masthead"><Brand /></header>
       <section className="sea-entry">
         <h1 lang="en">Odyssey</h1>
-        <p>在这里，和自己待一会儿。</p>
+        <p className="cover-verse">飘风不终朝　骤雨不终日</p>
         <div className="cover-actions" role="group" aria-label="进入日记本">
           <button type="button" onClick={() => openAccount("login")}>{waitingEmail ? "登录并同步" : "账号登录"}</button>
-          {!synced && <Link href="/trial/dashboard">{trialName ? "继续本机日记" : "免注册试写"}</Link>}
           {!synced && !waitingEmail && <button type="button" onClick={() => openAccount("register")}>
             {trialName ? "注册并同步" : "注册账号"}
           </button>}
         </div>
+        {!synced && <Link className="cover-trial" href="/trial/dashboard">
+          {trialName ? "继续本机日记" : "免注册试写"}
+        </Link>}
       </section>
-      <footer className="cover-verse">飘风不终朝，骤雨不终日。</footer>
       <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-title">
         <button className="dialog-close" type="button" aria-label="关闭登录窗口" onClick={() => dialog.current?.close()}>×</button>
         <section className="auth-panel">

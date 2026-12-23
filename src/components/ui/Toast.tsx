@@ -37,10 +37,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             role={t.type === "error" ? "alert" : "status"}
             key={t.id}
             className={cn(
-              "px-4 py-2.5 rounded-md text-sm shadow-md border text-white",
-              t.type === "success" && "bg-[#345d53] border-[#345d53]",
-              t.type === "error" && "bg-[#8a453c] border-[#8a453c]",
-              t.type === "info" && "bg-slate-800 border-slate-700"
+              "px-4 py-2.5 rounded-3xl text-sm shadow-md backdrop-blur-xl border border-white/40 text-white",
+              t.type === "success" && "bg-[#13566b]/90",
+              t.type === "error" && "bg-[#80362f]/95",
+              t.type === "info" && "bg-[#133850]/90"
             )}
           >
             {t.message}

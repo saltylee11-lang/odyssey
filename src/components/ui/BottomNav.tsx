@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef, type CSSProperties } from "react";
+import { attachNavLens } from "./navLens";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Brand } from "./Brand";
@@ -13,21 +15,57 @@ const items = [
   ["/settings", "设置", "设置", "M3 7h4m6 0h8M3 17h8m6 0h4M7 7a3 3 0 1 0 6 0 3 3 0 0 0-6 0m4 10a3 3 0 1 0 6 0 3 3 0 0 0-6 0"],
 ];
 
+function TabFace({ item: [, label, short, icon] }: { item: string[] }) {
+  return <>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
+    <span className="long-label">{label}</span><span className="short-label">{short}</span>
+  </>;
+}
+
 export function BottomNav() {
   const pathname = usePathname();
   const base = pathname === "/trial" || pathname.startsWith("/trial/") ? "/trial" : "";
   const path = pathname.slice(base.length) || "/dashboard";
+
+  const current = items.findIndex(([href]) => path === href || path.startsWith(href + "/") ||
+    (href === "/timeline" && path.startsWith("/journal/") && path !== "/journal/new"));
+  const nav = useRef<HTMLElement>(null);
+  const hasSelection = current >= 0;
+  useEffect(() => {
+    if (hasSelection && nav.current) return attachNavLens(nav.current);
+  }, [hasSelection]);
   if (path === "/") return null;
+
   return <header className="app-bar">
-    <Link href={base+"/dashboard"} className="nav-brand" aria-label="奥德赛首页"><Brand /></Link>
-    {base && <Link className="local-badge" href="/trial/settings">本机试用</Link>}
-    <nav aria-label="日记本导航">{items.map(([href, label, short, icon]) => {
-      const related = path.startsWith(href + "/") || (href === "/timeline" && path.startsWith("/journal/") && path !== "/journal/new");
-      return <Link key={href} href={base+href}
-        aria-current={path === href ? "page" : related ? "location" : undefined}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
-        <span className="long-label">{label}</span><span className="short-label">{short}</span>
-      </Link>;
-    })}</nav>
+    <div className="app-signature">
+      <Link href={base+"/dashboard"} className="nav-brand" aria-label="Odyssey · 返回此刻"><Brand /></Link>
+      {base && <Link className="local-badge" href="/trial/settings" aria-label="本机试用设置"><span>本机</span>试用</Link>}
+    </div>
+    <nav ref={nav} aria-label="日记本导航"
+      style={{ "--tabs": items.length, "--selected": current } as CSSProperties}>
+      {items.map((item, index) => (
+        <Link key={item[0]} href={base + item[0]} draggable={false}
+          aria-current={index === current ? (path === item[0] ? "page" : "location") : undefined}>
+          <TabFace item={item} />
+        </Link>
+      ))}
+      {hasSelection && <span className="nav-lens" aria-hidden="true">
+        <span className="nav-optics">
+          <span className="nav-glass">
+            <span className="nav-reflection">
+              {items.map(item => <span key={item[0]}><TabFace item={item} /></span>)}
+            </span>
+          </span>
+        </span>
+        <svg className="nav-filter" aria-hidden="true" width="0" height="0">
+          <defs>
+            <filter id="nav-refraction" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+              <feImage preserveAspectRatio="none" result="curve" />
+              <feDisplacementMap in="SourceGraphic" in2="curve" xChannelSelector="R" yChannelSelector="G" scale="10" />
+            </filter>
+          </defs>
+        </svg>
+      </span>}
+    </nav>
   </header>;
 }

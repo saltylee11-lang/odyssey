@@ -199,3 +199,77 @@ test("Notebook reads start alongside the profile and remain scoped to the verifi
   await assert.rejects(api.getEntryWithMessages("note"));
   assert.equal(queries.length, 3);
 });
+
+test("Appearance respects the device, explicit overrides, and storage changes", () => {
+  const { appearanceBoot, defaults } = load("lib/appearance");
+  const root = { dataset: {}, style: { setProperty(name, value) { this[name] = value; } } };
+  const listener = {};
+  const events = { addEventListener(name, fn) { listener[name] = fn; } };
+  const media = { ...events, matches: true };
+  const meta = {};
+  let value = "invalid";
+  const store = { getItem() { return value; } };
+  new Function("window", "document", "localStorage", "matchMedia", appearanceBoot)(
+    events, { documentElement: root, querySelector: () => meta }, store, () => media,
+  );
+  assert.deepEqual(JSON.parse(root.dataset.appearance), defaults);
+  assert.equal(root.dataset.theme, "dark");
+  media.matches = false;
+  listener.change();
+  assert.equal(root.dataset.theme, "light");
+  value = JSON.stringify({mode:"dark", size:160, transparency:31.6, bold:true});
+  listener.storage({key:"odyssey:appearance:v1"});
+  listener.change();
+  assert.equal(root.dataset.theme, "dark");
+  assert.equal(root.style["--type-scale"], 1.3);
+  assert.equal(root.style["--clarity"], .316);
+  assert.equal(root.dataset.bold, "true");
+  value = null;
+  listener.storage({key:null});
+  assert.deepEqual(JSON.parse(root.dataset.appearance), defaults);
+  assert.equal(root.dataset.theme, "light");
+});
+
+test("Atlas streams only aggregates and merges words and dates across pages, including split UTF-8", async () => {
+  const { summarizeBook, readSummaries } = load("app/search/summary");
+  const summary = summarizeBook("2024-02-28");
+  const row = { dayNumber: 2, createdAt: "2026-06-01T12:00:00Z", content: "海风 秘密" };
+  const first = summary([row], false);
+  const final = summary([{...row, content:"海风"}], true);
+  const encoded = new TextEncoder().encode([first,final].map(d => JSON.stringify(d)+"\n").join(""));
+  const received = [];
+  await readSummaries(new ReadableStream({start(c) {
+    for (const byte of encoded) c.enqueue(Uint8Array.of(byte));
+    c.close();
+  }}), data => received.push(data));
+  assert.deepEqual(received[0], {count:1, words:[], days:{"2024-02-29":4}, complete:false});
+  assert.deepEqual(received[1], {count:2, words:[{text:"海风",count:2}], days:{"2024-02-29":6}, complete:true});
+  assert.ok(!JSON.stringify(received).includes("秘密"));
+  assert.deepEqual(summarizeBook("2000-01-01")([],true), {count:0,days:{},words:[],complete:true});
+});
+
+test("An interrupted atlas stays partial and a retry starts from zero", async () => {
+  const { summarizeBook, readSummaries } = load("app/search/summary");
+  const entries = [{content:"月亮 月亮",dayNumber:1, createdAt:"2020-01-01T10:00:00Z"}];
+  const read = complete => new ReadableStream({start(c) {
+    c.enqueue(new TextEncoder().encode(JSON.stringify(summarizeBook("2020-01-01")(entries, complete))+"\n"));
+    c.close();
+  }});
+  const seen = [];
+  await assert.rejects(readSummaries(read(false), s=>seen.push(s)), /Incomplete atlas/);
+  await readSummaries(read(true), s=>seen.push(s));
+  assert.deepEqual(seen.map(s=>[s.complete,s.days["2020-01-01"]]),[[false,4],[true,4]]);
+});
+
+test("Character statistics are still available if segmentation fails", () => {
+  const { summarizeBook } = load("app/search/summary");
+  const original = Intl.Segmenter;
+  try {
+    Intl.Segmenter = class {segment() {throw Error("unavailable")}};
+    const data = summarizeBook("2000-01-01")([{content:"晚风 晚风",dayNumber:1}],true);
+    assert.equal(data.words, null);
+    assert.deepEqual(data.days, {"2000-01-01":4});
+    Intl.Segmenter = undefined;
+    assert.deepEqual(summarizeBook("2000-01-01")([{content:"晚风 晚风",dayNumber:1}],true).words,[{text:"晚风",count:2}]);
+  } finally { Intl.Segmenter = original; }
+});

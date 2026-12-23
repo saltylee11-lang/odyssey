@@ -12,8 +12,8 @@ export function Textarea({ className, glass, grow, ...props }: TextareaProps) {
     <Field
       className={cn(
         glass
-          ? "backdrop-blur-sm bg-white/40 border border-white/50 rounded-xl p-4 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none"
-          : "w-full rounded-lg border border-slate-200 bg-white/40 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none",
+          ? "backdrop-blur-sm glass-field border border-[var(--line)] rounded-xl p-4 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none"
+          : "w-full rounded-lg border border-slate-200 glass-field px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none",
         className
       )}
       {...props}

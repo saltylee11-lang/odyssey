@@ -1,6 +1,8 @@
+import { appearanceBoot } from "@/lib/appearance";
 import type { Metadata } from "next";
 import "./globals.css";
 import "./odyssey.css";
+import "./cover.css";
 import { ToastProvider } from "@/components/ui/Toast";
 import { BottomNav } from "@/components/ui/BottomNav";
 
@@ -20,7 +22,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport = {
-  themeColor: "#183947",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -53,10 +55,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="zh-CN" className="h-full antialiased">
+    <html suppressHydrationWarning lang="zh-CN" className="h-full antialiased">
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <script dangerouslySetInnerHTML={{ __html: appearanceBoot }} />
         <PWARegister />
       </head>
       <body className="min-h-full flex flex-col text-slate-800">

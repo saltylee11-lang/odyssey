@@ -11,7 +11,7 @@ export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivEl
 
 export function CardSkeleton() {
   return (
-    <div className="backdrop-blur-xl bg-white/50 border border-white/60 rounded-2xl shadow-sm p-4 space-y-3">
+    <div className="backdrop-blur-xl glass-field border border-[var(--line)] rounded-2xl shadow-sm p-4 space-y-3">
       <Skeleton className="h-4 w-3/4" />
       <Skeleton className="h-3 w-1/2" />
     </div>

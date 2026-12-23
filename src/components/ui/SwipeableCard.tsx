@@ -91,7 +91,7 @@ export function SwipeableCard({
       {/* Foreground card with swipe */}
       <div
         className={cn(
-          "relative bg-white/50 backdrop-blur-xl border border-white/60 shadow-sm cursor-pointer",
+          "relative glass-field backdrop-blur-xl border border-[var(--line)] shadow-sm cursor-pointer",
           className
         )}
         style={{

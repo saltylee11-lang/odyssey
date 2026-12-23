@@ -1,4 +1,4 @@
-import { use, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { addDays, addMonths, differenceInCalendarDays, differenceInCalendarMonths, format, isValid, parseISO } from 'date-fns';
 import { calendarLabel } from '@/lib/calendar/display';
 import type { DateDisplay } from '@/lib/calendar/lunar';
@@ -32,8 +32,8 @@ function CalendarGrid({ total, columns, elapsed, className }: { total: number; c
   </svg>;
 }
 
-export function SeaCalendar({ birthday, display }: { display: DateDisplay; birthday: Promise<string | null> }) {
-  const date = use(birthday);
+export function SeaCalendar({ birthday, display }: { display: DateDisplay; birthday: string | null }) {
+  const date = birthday;
   const [scale, setScale] = useState<Scale>('weeks');
   const day = useLocalDay();
   const birth = parseISO(date ?? '');

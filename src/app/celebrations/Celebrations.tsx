@@ -100,7 +100,7 @@ export function Celebrations({ owner, birthday, display }: Props) {
       const isStart = date === event.start_date;
       const distance = daysBetween(today, date);
       const elapsed = daysBetween(event.start_date, today);
-      return <li key={event.id}>
+      return <li className="glass-pane" key={event.id}>
         <div className={styles.row}>
           <div><h2><Link href={timeline(date)}>{event.title}</Link></h2>
             <p className={styles.when}>{isStart ? '起始日' : next?.label} · <time dateTime={date}>{displayDay(parseISO(date), display)}</time></p>
