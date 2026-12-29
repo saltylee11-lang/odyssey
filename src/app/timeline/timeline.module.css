@@ -24,12 +24,14 @@
 .tick[data-selected=true] i { background: var(--ink); width: 3px; }
 .tick span { position: absolute; top: 6px; transform: translateX(-50%); font: 0.6875rem/1.2 var(--font-sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .entries { margin: 18px auto 0; max-width: 680px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.card { composes: glass-pane from global; display: block; min-width: 0; padding: clamp(17px, 3vw, 28px); }
+.card { composes: glass-pane from global; --inset: clamp(17px, 3vw, 28px); position: relative; min-width: 0; }
+.card > a { display: block; padding: var(--inset); border-radius: inherit; }
+.card > :global(.copy-entry) { position: absolute; right: calc(var(--inset) - 12px); bottom: calc(var(--inset) - 12px); }
 .card:hover { border-color: #9eafaa; }
 .body, .summary { white-space: pre-wrap; overflow-wrap: anywhere; }
 .body { font-size: clamp(1.0625rem, 2vw * var(--type-scale, 1), 1.25rem); line-height: 2; color: var(--ink); }
 .summary { margin-bottom: 10px; font: 600 1.0625rem/1.7 var(--display); }
-.card time { display: block; font-size: 0.8125rem; color: var(--muted); margin-top: 12px; font-variant-numeric: tabular-nums; }
+.card time { display: block; padding-right: 36px; font-size: 0.8125rem; color: var(--muted); margin-top: 12px; font-variant-numeric: tabular-nums; }
 .empty { width: 100%; text-align: center; color: var(--muted); padding: 26px 0; font-size: 0.9375rem; }
 .empty a, .empty button { display: inline-block; margin-top: 8px; color: var(--ink); }
 @media (max-width: 700px) {

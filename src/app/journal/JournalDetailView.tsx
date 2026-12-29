@@ -9,6 +9,7 @@ import { journalDayLabel } from "@/lib/journal-date";
 import { displayDay } from "@/lib/calendar/display";
 import { readJournalKey, subscribeKey } from "@/lib/journal-key";
 import { chatWithAI } from "@/lib/ai";
+import { CopyEntryButton } from "@/components/ui/CopyEntryButton";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -186,6 +187,7 @@ export function JournalDetailView({ entry, messages, birthdate, display, trial =
           <button disabled={writing || editingSummary} aria-expanded={expanded} aria-controls="entry-chat"
             onClick={() => setExpanded(!expanded)}>智能对话</button>
           <Link href={`${base}/journal/new?day=${entry.dayNumber}`}>再写一条</Link>
+          <CopyEntryButton content={entry.content} />
         </div>}
       </GlassCard>
 

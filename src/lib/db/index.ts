@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { sessionOnlyCookie, sessionOptions } from "@/lib/auth/session";
 
 export async function getSupabaseServer() {
   const cookieStore = await cookies();
@@ -11,8 +12,9 @@ export async function getSupabaseServer() {
       cookies: {
         getAll() { return cookieStore.getAll(); },
         setAll(cookiesToSet) {
+          const temporary = cookieStore.get(sessionOnlyCookie)?.value === "1";
           cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options));
+            cookieStore.set(name, value, sessionOptions(options, temporary)));
         },
       },
     }

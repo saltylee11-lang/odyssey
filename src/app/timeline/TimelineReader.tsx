@@ -9,6 +9,7 @@ import { displayDay } from "@/lib/calendar/display";
 import { zhCN } from "date-fns/locale";
 import { useLocalDay } from "@/hooks/useLocalDay";
 import { useTimelineRecords, type TimelineScope } from "./useTimelineRecords";
+import { CopyEntryButton } from "@/components/ui/CopyEntryButton";
 import { JournalText } from "@/components/JournalText";
 import { CalendarNotes } from "@/components/CalendarNotes";
 import { useCelebrations } from "@/hooks/useCelebrations";
@@ -219,12 +220,15 @@ function Timeline({ scope, birthdate, events, today, firstDay, lastDay, initialD
         {selected.failed ? <div className={styles.empty}><p>这一天的日记暂时无法读取</p><button onClick={selected.retry}>重试</button></div>
           : !selectedEntries ? <p className={styles.empty} role="status">正在读取当天的日记…</p>
           : selectedEntries.length ? selectedEntries.map(entry => (
-          <Link href={`${base}/journal/${entry.id}`} key={entry.id} className={styles.card} data-moment={momentOf(entry.tags)}>
-            <MomentLabel value={momentOf(entry.tags)} />
-            {entry.summary && entry.content && entry.summary !== entry.content && <p className={styles.summary}>{entry.summary}</p>}
-            <JournalText className={styles.body}>{entry.content || entry.summary}</JournalText>
-            <time dateTime={entry.created_at}>{format(new Date(entry.created_at), "yyyy-MM-dd") === format(date, "yyyy-MM-dd") ? format(new Date(entry.created_at), "HH:mm") : "写于 " + displayDay(new Date(entry.created_at), scope.display, "yyyy年M月d日", format(new Date(entry.created_at), "HH:mm"))}</time>
-          </Link>
+          <article key={entry.id} className={styles.card} data-moment={momentOf(entry.tags)}>
+            <Link href={`${base}/journal/${entry.id}`}>
+              <MomentLabel value={momentOf(entry.tags)} />
+              {entry.summary && entry.content && entry.summary !== entry.content && <p className={styles.summary}>{entry.summary}</p>}
+              <JournalText className={styles.body}>{entry.content || entry.summary}</JournalText>
+              <time dateTime={entry.created_at}>{format(new Date(entry.created_at), "yyyy-MM-dd") === format(date, "yyyy-MM-dd") ? format(new Date(entry.created_at), "HH:mm") : "写于 " + displayDay(new Date(entry.created_at), scope.display, "yyyy年M月d日", format(new Date(entry.created_at), "HH:mm"))}</time>
+            </Link>
+            <CopyEntryButton content={entry.content} />
+          </article>
         )) : (
           <div className={styles.empty}>
             <p>{day > today ? "未来的日子，还没有到来" : "这一天还没有记录"}</p>

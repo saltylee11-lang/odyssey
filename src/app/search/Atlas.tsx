@@ -7,6 +7,7 @@ import type { DateDisplay } from '@/lib/calendar/lunar';
 import { format, parseISO } from 'date-fns';
 import { dateOf } from '@/lib/journal-date';
 import { searchEntries } from '@/actions/journal';
+import { CopyEntryButton } from '@/components/ui/CopyEntryButton';
 import { BookCharts } from './BookCharts';
 import { SeaCalendar } from './SeaCalendar';
 import styles from './atlas.module.css';
@@ -63,7 +64,7 @@ function SearchResults({ term, entries, display, birthday }: {
           <time dateTime={iso || entry.createdAt}>{displayDay(date,display,'yyyy.MM.dd',detail)}</time>
           {entry.summary && <strong><Snippet content={entry.summary} term={term} /></strong>}
           <p><Snippet content={entry.content} term={term} /></p>
-        </Link></li>;
+        </Link><CopyEntryButton content={entry.content} /></li>;
       })}</ul></>}
     {failed ? <p className={styles.note} role="alert">暂时无法搜索。<button className={styles.textButton} onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>重试</button></p>
       : pending ? <p className={styles.note} role="status">正在翻找日记…</p>

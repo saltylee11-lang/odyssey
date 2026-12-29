@@ -1,3 +1,4 @@
+import { CopyEntryButton } from "@/components/ui/CopyEntryButton";
 import { Avatar } from "@/components/ui/Avatar";
 import Link from "next/link";
 import { DayNumber } from "./DayNumber";
@@ -39,12 +40,15 @@ export function Dashboard({ profile, entries, trial = false, revision }: {
         {entries === null ? <p className="empty-recent" role="status">正在读取日记…</p> : entries.length ? entries.map(entry => {
           const date = profile && dateOf(profile.birthdate, entry.dayNumber);
           const moment = momentOf(entry.tags);
-          return <Link className="entry-line" key={entry.id} href={`${base}/journal/${entry.id}`}>
-            <span className="entry-day">{date && profile && <time dateTime={date}>{displayDay(parseISO(date),profile.atlasDisplay,"yyyy.MM.dd")}</time>}
-              <small>{journalDayLabel(entry.dayNumber)}</small></span>
-            <span className="entry-preview">{moment && <i data-tone={moment} title={moments[moment]} aria-label={moments[moment]}/>}
-              {(entry.summary || entry.content).trim().slice(0,180)}</span><ArrowUpRight />
-          </Link>;
+          return <div className="entry-line" key={entry.id}>
+            <Link href={`${base}/journal/${entry.id}`}>
+              <span className="entry-day">{date && profile && <time dateTime={date}>{displayDay(parseISO(date),profile.atlasDisplay,"yyyy.MM.dd")}</time>}
+                <small>{journalDayLabel(entry.dayNumber)}</small></span>
+              <span className="entry-preview">{moment && <i data-tone={moment} title={moments[moment]} aria-label={moments[moment]}/>}
+                {(entry.summary || entry.content).trim().slice(0,180)}</span>
+            </Link>
+            <CopyEntryButton content={entry.content} />
+          </div>;
         }) : <p className="empty-recent">第一篇日记会出现在这里。<Link href={base+"/journal/new"}>写下第一篇 <ArrowUpRight /></Link></p>}
       </section>
     </main>

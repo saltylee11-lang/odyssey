@@ -1,3 +1,4 @@
+import { sessionOnlyCookie, sessionOptions } from "@/lib/auth/session";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -22,11 +23,13 @@ export async function proxy(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
+          const temporary = request.cookies.get(sessionOnlyCookie)?.value === "1";
           for (const {name,value} of cookiesToSet) request.cookies.set(name,value);
           supabaseResponse = NextResponse.next({ request });
+          for (const [name, value] of Object.entries(headers)) supabaseResponse.headers.set(name, value);
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            supabaseResponse.cookies.set(name, value, sessionOptions(options, temporary))
           );
         },
       },

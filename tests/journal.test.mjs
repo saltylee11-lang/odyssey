@@ -273,3 +273,21 @@ test("Character statistics are still available if segmentation fails", () => {
     assert.deepEqual(summarizeBook("2000-01-01")([{content:"晚风 晚风",dayNumber:1}],true).words,[{text:"晚风",count:2}]);
   } finally { Intl.Segmenter = original; }
 });
+
+test("Session-only sign-ins stay temporary on refresh, without affecting remembered sessions", () => {
+  const { sessionOptions } = load("lib/auth/session");
+  const flags = { path: "/", secure: true, sameSite: "lax", httpOnly: false };
+  const options = Object.freeze({ ...flags, maxAge: 3600, expires: new Date(Date.now() + 3600000) });
+  assert.deepEqual(sessionOptions(options, true), flags);
+  assert.deepEqual(sessionOptions({ ...flags, maxAge: 7200 }, true), flags);
+  assert.deepEqual(sessionOptions({ ...flags, expires: options.expires }, true), flags);
+  assert.deepEqual(sessionOptions(options, false), options);
+});
+
+test("Logout and removal of old login chunks still expire session cookies", () => {
+  const { sessionOptions } = load("lib/auth/session");
+  for (const deletion of [{ maxAge: 0 }, { maxAge: -1 }, { expires: new Date(0) }]) {
+    const options = { path: "/", ...deletion };
+    assert.deepEqual(sessionOptions(options, true), options);
+  }
+});

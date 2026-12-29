@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/auth/client";
+import { createClient, signIn } from "@/lib/auth/client";
 import Link from "next/link";
 import Image from "next/image";
 import { shanghaiDate } from "@/lib/birthdate";
@@ -25,6 +25,7 @@ export default function Home() {
   // Login fields
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(false);
 
   // Register fields
   const [name, setName] = useState("");
@@ -83,7 +84,7 @@ export default function Home() {
     setError("");
     setLoading(true);
 
-    const { data: signInData, error: authErr } = await supabase.auth.signInWithPassword({ email, password });
+    const { data: signInData, error: authErr } = await signIn(email, password, remember);
 
     if (authErr) {
       setError(authErr.message);
@@ -215,7 +216,7 @@ export default function Home() {
           {trialName ? "继续本机日记" : "免注册试写"}
         </Link>}
       </section>
-      <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-title">
+      <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-title" onClose={() => setRemember(false)}>
         <button className="dialog-close" type="button" aria-label="关闭登录窗口" onClick={() => dialog.current?.close()}>×</button>
         <section className="auth-panel">
           <div className="auth-form-wrap">
@@ -243,6 +244,11 @@ export default function Home() {
                 onChange={(e) => (registering ? setRegEmail : setEmail)(e.target.value)} required /></label>
               <label>密码<input type="password" autoComplete={registering ? "new-password" : "current-password"} placeholder={registering ? "至少 6 位" : "输入你的密码"} minLength={registering ? 6 : undefined}
                 value={registering ? regPassword : password} onChange={(e) => (registering ? setRegPassword : setPassword)(e.target.value)} required /></label>
+              {!registering && <label className="remember-login">
+                <input type="checkbox" checked={remember} disabled={loading}
+                  onChange={event => setRemember(event.currentTarget.checked)} />
+                <span>记住登录状态</span>
+              </label>}
               {registering && !trialName && <div><BirthdayField value={birthdate} today={latestBirthday} calendar={birthdayCalendar}
                 busy={loading} onCalendar={setBirthdayCalendar} onChange={setBirthdate} /></div>}
               {error && <p className="form-error" role="alert">{error === "Invalid login credentials" ? "邮箱或密码不正确，请再试一次。" : error}</p>}
